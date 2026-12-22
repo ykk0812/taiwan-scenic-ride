@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣經典景觀公路｜機車賞景 Web GIS</title>
+
+  <!-- Leaflet 地圖套件樣式與腳本（透過 CDN 載入，無須後端） -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <style>
+    /* 全域色彩變數：沉穩山林深綠搭配暖橘高亮 */
+    :root {
+      --bg-dark: #0e1d19;
+      --panel-bg: #132621;
+      --card-bg: #1a332c;
+      --card-hover: #214037;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.16);
+      --teal: #14b8a6;
+      --teal-soft: rgba(20, 184, 166, 0.16);
+      --text-main: #f0f7f4;
+      --text-sub: #a3bdb5;
+      --border: rgba(255, 255, 255, 0.1);
+      --danger: #ef4444;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+    }
+
+    /* 主版面：左側控制面板 + 右側地圖與高程剖面區 */
+    .app-shell {
+      display: flex;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 左側導覽與篩選面板 */
+    .sidebar {
+      width: 356px;
+      min-width: 310px;
+      max-width: 90vw;
+      height: 100%;
+      background: var(--panel-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 900;
+      transition: transform 0.25s ease, width 0.25s ease;
+    }
+
+    .sidebar.collapsed {
+      width: 0;
+      min-width: 0;
+      overflow: hidden;
+      border-right: none;
+    }
+
+    .sidebar-header {
+      padding: 16px 18px 14px;
+      background: linear-gradient(135deg, #0c221c 0%, #153b31 100%);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #111;
+      font-weight: 800;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .brand-sub {
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.45;
+    }
+
+    /* 搜尋與篩選區塊 */
+    .filter-box {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 9px 32px 9px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0d1d19;
+      color: var(--text-main);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--teal);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-sub);
+      cursor: pointer;
+      font-size: 15px;
+      display: none;
+      padding: 2px 5px;
+    }
+
+    .search-clear.visible {
+      display: block;
+    }
+
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-sub);
+      cursor: pointer;
+      transition: all 0.18s;
+      user-select: none;
+    }
+
+    .chip:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-main);
+    }
+
+    .chip.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #06211c;
+      font-weight: 700;
+    }
+
+    /* 左側可捲動內容區 */
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sidebar-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .sidebar-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 3px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      color: var(--text-sub);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 2px;
+    }
+
+    /* 公路路線卡片 */
+    .route-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      position: relative;
+    }
+
+    .route-card:hover {
+      background: var(--card-hover);
+      transform: translateY(-1px);
+    }
+
+    .route-card.active {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(20, 184, 166, 0.08));
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+    }
+
+    .route-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .route-code {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: #fff;
+      letter-spacing: 0.3px;
+    }
+
+    .route-region {
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    .route-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text-main);
+    }
+
+    .route-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+    }
+
+    .route-metrics span {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .park-tag {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    /* 選中路線後的沿途景點清單 */
+    .spots-panel {
+      margin-top: 4px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .spot-item {
+      background: rgba(11, 24, 20, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .spot-item:hover {
+      border-color: var(--teal);
+      background: rgba(20, 184, 166, 0.1);
+    }
+
+    .spot-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .spot-km {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .spot-tip {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      line-height: 1.45;
+    }
+
+    /* 搜尋結果清單（當輸入關鍵字搜到景點時） */
+    .spot-search-result {
+      background: rgba(20, 184, 166, 0.1);
+      border: 1px solid rgba(20, 184, 166, 0.35);
+      border-radius: 10px;
+      padding: 9px 11px;
+      cursor: pointer;
+    }
+    .spot-search-result:hover {
+      background: rgba(20, 184, 166, 0.2);
+    }
+
+    /* 右側主區域（地圖 + 底部高程剖面） */
+    .main-area {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      min-width: 0;
+    }
+
+    .map-container {
+      flex: 1;
+      position: relative;
+      min-height: 260px;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #0c1b18;
+    }
+
+    /* 地圖左上浮動工具列 */
+    .map-toolbar {
+      position: absolute;
+      top: 12px;
+      left: 54px;
+      z-index: 650;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .tool-btn {
+      pointer-events: auto;
+      background: rgba(14, 29, 25, 0.9);
+      backdrop-filter: blur(8px);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: all 0.16s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .tool-btn.active {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+    }
+
+    /* 右下經緯度即時座標顯示（GIS 專用） */
+    .coord-readout {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 650;
+      background: rgba(14, 29, 25, 0.86);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--text-sub);
+      pointer-events: none;
+    }
+
+    /* 左下圖例面板 */
+    .legend-box {
+      position: absolute;
+      bottom: 34px;
+      left: 12px;
+      z-index: 650;
+      background: rgba(14, 29, 25, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      box-shadow: var(--shadow);
+      max-width: 220px;
+    }
+
+    .legend-title {
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 4px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid #fff;
+    }
+
+    .legend-line {
+      width: 16px;
+      height: 3.5px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* 底部互動式高程剖面與統計面板 */
+    .profile-drawer {
+      height: 262px;
+      background: #10211d;
+      border-top: 1px solid rgba(245, 158, 11, 0.35);
+      display: flex;
+      flex-direction: column;
+      padding: 11px 18px 10px;
+      position: relative;
+      transition: height 0.22s ease, padding 0.22s ease;
+      z-index: 700;
+    }
+
+    .profile-drawer.hidden {
+      height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      overflow: hidden;
+      border-top: none;
+    }
+
+    .profile-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .profile-title-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+
+    .profile-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stats-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-label {
+      font-size: 10.5px;
+      color: var(--text-sub);
+    }
+
+    .stat-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .stat-val.up { color: #fb923c; }
+    .stat-val.down { color: #38bdf8; }
+    .stat-val.peak { color: #fde047; }
+
+    .profile-close {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text-sub);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .profile-close:hover {
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .chart-wrap {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      min-height: 148px;
+      cursor: crosshair;
+    }
+
+    #elevationCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(10, 22, 19, 0.94);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text-main);
+      box-shadow: var(--shadow);
+      display: none;
+      white-space: nowrap;
+      z-index: 20;
+    }
+
+    .profile-hint {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 3px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* 彈出資訊卡片樣式微調 */
+    .leaflet-popup-content-wrapper {
+      background: #122621;
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+    .leaflet-popup-tip {
+      background: #122621;
+    }
+    .popup-card h4 {
+      font-size: 14.5px;
+      margin-bottom: 5px;
+      color: #fde68a;
+    }
+    .popup-meta {
+      font-size: 12px;
+      color: #99f6e4;
+      margin-bottom: 6px;
+    }
+    .popup-desc {
+      font-size: 12.5px;
+      color: #e2ece9;
+      line-height: 1.5;
+    }
+
+    /* Leaflet 圖層控制面板深色美化 */
+    .leaflet-control-layers {
+      background: rgba(14, 29, 25, 0.93) !important;
+      color: var(--text-main) !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      border-radius: 10px !important;
+      box-shadow: var(--shadow) !important;
+      font-size: 12.5px !important;
+    }
+    .leaflet-control-layers-separator {
+      border-top-color: rgba(255, 255, 255, 0.14) !important;
+    }
+
+    /* 載入錯誤提醒橫幅（例如誤用 file:// 雙擊開啟時提示） */
+    .error-banner {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2000;
+      background: #7f1d1d;
+      color: #fef2f2;
+      border: 1px solid #f87171;
+      border-radius: 10px;
+      padding: 12px 18px;
+      max-width: 92vw;
+      font-size: 13px;
+      line-height: 1.55;
+      box-shadow: var(--shadow);
+      display: none;
+    }
+
+    /* 手機與窄螢幕響應式調整 */
+    @media (max-width: 820px) {
+      .sidebar {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 310px;
+        box-shadow: 12px 0 35px rgba(0, 0, 0, 0.5);
+      }
+      .legend-box {
+        display: none;
+      }
+      .profile-drawer {
+        height: 290px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 檔案讀取異常提示（若使用者直接雙擊 index.html 會友善提醒改用 localhost） -->
+  <div id="errorBanner" class="error-banner"></div>
+
+  <div class="app-shell">
+    <!-- 左側互動控制面板 -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-row">
+          <div class="brand-title">
+            <span class="brand-badge">騎</span>
+            <span>台灣景觀公路 Web GIS</span>
+          </div>
+        </div>
+        <p class="brand-sub">
+          精選全台 8 條機車賞景公路・48 處必停景點・65 座沿線加油站・真實 SRTM 30m 高程剖面
+        </p>
+      </div>
+
+      <!-- 搜尋與風景主題篩選 -->
+      <div class="filter-box">
+        <div class="search-wrap">
+          <input
+            id="searchInput"
+            class="search-input"
+            type="text"
+            placeholder="搜尋公路、縣市或景點（如：武嶺、三仙台）"
+            autocomplete="off"
+          />
+          <button id="searchClear" class="search-clear" title="清除搜尋">✕</button>
+        </div>
+        <div id="sceneryChips" class="chips-row">
+          <button class="chip active" data-scenery="全部">全部</button>
+          <button class="chip" data-scenery="海景">海景</button>
+          <button class="chip" data-scenery="高山雲海">高山雲海</button>
+          <button class="chip" data-scenery="山海景">山海景</button>
+          <button class="chip" data-scenery="山景人文">山景人文</button>
+          <button class="chip" data-scenery="縱谷田園">縱谷田園</button>
+        </div>
+      </div>
+
+      <!-- 路線清單與選中路線景點 -->
+      <div id="sidebarScroll" class="sidebar-scroll">
+        <div class="section-label">
+          <span id="listStatusText">共 8 條經典景觀公路</span>
+          <span>點選路線看高程剖面</span>
+        </div>
+        <div id="routeList"></div>
+      </div>
+    </aside>
+
+    <!-- 右側地圖與高程剖面 -->
+    <main class="main-area">
+      <div class="map-container">
+        <div id="map"></div>
+
+        <!-- 浮動快捷按鈕 -->
+        <div class="map-toolbar">
+          <button id="btnToggleSidebar" class="tool-btn" title="收合或展開左側清單">☰ 路線清單</button>
+          <button id="btnFitTaiwan" class="tool-btn" title="縮放回全台檢視">🗺 全台總覽</button>
+          <button id="btnFocusOnly" class="tool-btn" title="僅顯示目前選中路線的景點與加油站">🎯 僅看選中路線點位</button>
+          <button id="btnToggleProfile" class="tool-btn" style="display:none;" title="顯示或隱藏高程剖面圖">⛰ 高程剖面</button>
+        </div>
+
+        <!-- 圖例 -->
+        <div class="legend-box">
+          <div class="legend-title">圖層圖例</div>
+          <div class="legend-row"><span class="legend-line" style="background:#38bdf8;"></span>海景公路（台2、台11）</div>
+          <div class="legend-row"><span class="legend-line" style="background:#a78bfa;"></span>高山雲海（台14甲、台18）</div>
+          <div class="legend-row"><span class="legend-line" style="background:#34d399;"></span>山海／山路／縱谷公路</div>
+          <div class="legend-row"><span class="legend-line" style="background:#f59e0b; height:4.5px;"></span>目前選中路線（高亮）</div>
+          <div class="legend-row"><span class="legend-dot" style="background:linear-gradient(135deg,#0ea5e9,#a855f7,#f59e0b);"></span>精選風景點（依分類著色）</div>
+          <div class="legend-row"><span class="legend-dot" style="background:#facc15;"></span>沿線機車加油站（可開關）</div>
+          <div class="legend-row"><span class="legend-line" style="background:rgba(34,197,94,0.8); border-bottom:1px dashed #86efac;"></span>國家公園範圍</div>
+        </div>
+
+        <!-- 經緯度座標即時顯示 -->
+        <div id="coordReadout" class="coord-readout">WGS84 (EPSG:4326)｜移動游標檢視座標</div>
+      </div>
+
+      <!-- 底部互動式高程剖面圖 -->
+      <section id="profileDrawer" class="profile-drawer hidden">
+        <div class="profile-header">
+          <div class="profile-title-group">
+            <span id="profileRouteCode" class="route-code" style="background:#f59e0b;color:#111;"></span>
+            <h2 id="profileRouteName" class="profile-title"></h2>
+            <span id="profileParkBadge" class="park-tag" style="margin-top:0; display:none;"></span>
+          </div>
+          <div class="stats-strip">
+            <div class="stat-item">
+              <span class="stat-label">總里程</span>
+              <span id="statDist" class="stat-val">--</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">預估騎乘</span>
+              <span id="statTime" class="stat-val">--</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">最高海拔</span>
+              <span id="statPeak" class="stat-val peak">--</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">累積爬升</span>
+              <span id="statUp" class="stat-val up">--</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">累積下降</span>
+              <span id="statDown" class="stat-val down">--</span>
+            </div>
+            <button id="btnCloseProfile" class="profile-close">收合剖面 ✕</button>
+          </div>
+        </div>
+
+        <div id="chartWrap" class="chart-wrap">
+          <canvas id="elevationCanvas"></canvas>
+          <div id="chartTooltip" class="chart-tooltip"></div>
+        </div>
+
+        <div class="profile-hint">
+          <span id="profileSeasonHint">最佳賞景季節：--</span>
+          <span>提示：在剖面圖上移動滑鼠可即時對應地圖位置，點擊可定位地圖</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 台灣經典景觀公路 Web GIS 核心程式
+    // 資料來源：OpenStreetMap 路網／加油站／國家公園邊界 + SRTM 30m 高程 DEM
+    // =========================================================================
+
+    // 路線與景點分類配色表
+    const SCENERY_COLORS = {
+      "海景": "#38bdf8",
+      "高山雲海": "#a78bfa",
+      "山海景": "#2dd4bf",
+      "山景人文": "#4ade80",
+      "縱谷田園": "#84cc16",
+    };
+
+    const SPOT_COLORS = {
+      "海景": "#0ea5e9",
+      "燈塔奇岩": "#06b6d4",
+      "高山雲海": "#a855f7",
+      "山景展望": "#10b981",
+      "人文田園": "#f59e0b",
+    };
+
+    // 全域狀態管理
+    const state = {
+      routes: [],          // 8 條景觀公路 Feature 陣列
+      spots: [],           // 48 個精選風景點 Feature 陣列
+      gasStations: [],     // 65 座加油站 Feature 陣列
+      parks: [],           // 6 座國家公園 Feature 陣列
+      profileCache: {},    // 已載入的高程剖面快取（依 route_id 按需載入）
+      activeRouteId: null, // 目前選中的路線 ID
+      activeScenery: "全部",
+      searchQuery: "",
+      focusOnlyMode: false,
+      currentProfile: null,
+      hoverIdx: -1,
+    };
+
+    // -------------------------------------------------------------------------
+    // 1. 初始化 Leaflet 地圖與四種免費台灣／全球底圖
+    // -------------------------------------------------------------------------
+    const map = L.map("map", {
+      center: [23.75, 121.05],
+      zoom: 8,
+      zoomControl: true,
+      preferCanvas: true,
+    });
+
+    // 底圖 1：內政部國土測繪中心（NLSC）臺灣通用電子地圖（預設）
+    const nlscEmap = L.tileLayer(
+      "https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}",
+      {
+        maxZoom: 18,
+        attribution: "底圖：內政部國土測繪中心（臺灣通用電子地圖）",
+      }
+    );
+
+    // 底圖 2：內政部國土測繪中心（NLSC）正射影像衛星圖
+    const nlscPhoto = L.tileLayer(
+      "https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}",
+      {
+        maxZoom: 18,
+        attribution: "底圖：內政部國土測繪中心（正射影像）",
+      }
+    );
+
+    // 底圖 3：OpenStreetMap 標準地圖
+    const osmStandard = L.tileLayer(
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors",
+      }
+    );
+
+    // 底圖 4：OpenTopoMap 地形等高線圖（適合觀察山路地形）
+    const openTopo = L.tileLayer(
+      "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 17,
+        attribution: "Map data: &copy; OpenStreetMap, SRTM | Style: &copy; OpenTopoMap",
+      }
+    );
+
+    // 預設加入臺灣通用電子地圖
+    nlscEmap.addTo(map);
+
+    // 加入比例尺（公制）
+    L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(map);
+
+    // 即時顯示游標 WGS84 經緯度
+    const coordReadout = document.getElementById("coordReadout");
+    map.on("mousemove", (e) => {
+      coordReadout.textContent = `WGS84 (EPSG:4326)｜經度 ${e.latlng.lng.toFixed(4)}°E, 緯度 ${e.latlng.lat.toFixed(4)}°N`;
+    });
+
+    // 四個資料圖層群組（供使用者自由開關）
+    const parksLayerGroup = L.layerGroup().addTo(map);
+    const routesLayerGroup = L.layerGroup().addTo(map);
+    const spotsLayerGroup = L.layerGroup().addTo(map);
+    const gasLayerGroup = L.layerGroup(); // 加油站預設先關閉避免畫面雜亂，可一鍵勾選開啟
+
+    // 剖面圖滑鼠聯動在地圖上的定位點標記
+    const hoverMapMarker = L.circleMarker([23.75, 121.05], {
+      radius: 8,
+      color: "#ffffff",
+      weight: 3,
+      fillColor: "#ef4444",
+      fillOpacity: 1,
+      interactive: false,
+    });
+
+    // 窄螢幕預設收合左側清單與右上圖層器，避免遮擋地圖
+    const isNarrowScreen = window.innerWidth <= 820;
+    if (isNarrowScreen) {
+      document.getElementById("sidebar").classList.add("collapsed");
+    }
+
+    // 右上角圖層切換器（底圖 + 疊加圖層）
+    L.control.layers(
+      {
+        "臺灣通用電子地圖（國土測繪中心）": nlscEmap,
+        "正射影像衛星圖（國土測繪中心）": nlscPhoto,
+        "OpenStreetMap 標準地圖": osmStandard,
+        "OpenTopoMap 地形等高線": openTopo,
+      },
+      {
+        "🛣 經典景觀公路（8 條）": routesLayerGroup,
+        "📸 沿途精選風景點（48 處）": spotsLayerGroup,
+        "⛽ 沿線機車加油站（65 座）": gasLayerGroup,
+        "🏞 國家公園範圍（6 座）": parksLayerGroup,
+      },
+      { collapsed: isNarrowScreen, position: "topright" }
+    ).addTo(map);
+
+    // 儲存每條路線與景點的 Leaflet 圖層參照，方便快速高亮與彈窗
+    const routeLeafletMap = new Map();
+    const spotMarkers = [];
+    const gasMarkers = [];
+
+    // -------------------------------------------------------------------------
+    // 2. 載入靜態 GeoJSON 資料並繪製圖層
+    // -------------------------------------------------------------------------
+    function showLoadError(msg) {
+      const banner = document.getElementById("errorBanner");
+      banner.innerHTML = msg;
+      banner.style.display = "block";
+    }
+
+    async function loadInitialData() {
+      // 偵測使用者是否誤用 file:// 雙擊直接開啟 HTML
+      if (window.location.protocol === "file:") {
+        showLoadError(
+          "⚠️ 偵測到你是直接雙擊開啟 HTML（file://），瀏覽器安全機制會擋掉 data/ 資料夾讀取。<br>" +
+          "請改用終端機啟動 <code>python -m http.server 8000</code>，再用瀏覽器開啟 <b>http://localhost:8000</b>！"
+        );
+      }
+
+      try {
+        const [routesRes, spotsRes, parksRes, gasRes] = await Promise.all([
+          fetch("data/routes.geojson"),
+          fetch("data/spots.geojson"),
+          fetch("data/parks.geojson"),
+          fetch("data/gas_stations.geojson"),
+        ]);
+
+        if (!routesRes.ok || !spotsRes.ok || !parksRes.ok || !gasRes.ok) {
+          throw new Error("部分 GeoJSON 資料檔不存在或無法讀取，請確認 data/ 資料夾結構完整。");
+        }
+
+        const [routesJson, spotsJson, parksJson, gasJson] = await Promise.all([
+          routesRes.json(),
+          spotsRes.json(),
+          parksRes.json(),
+          gasRes.json(),
+        ]);
+
+        state.routes = routesJson.features || [];
+        state.spots = spotsJson.features || [];
+        state.parks = parksJson.features || [];
+        state.gasStations = gasJson.features || [];
+
+        renderParksLayer();
+        renderRoutesLayer();
+        renderSpotsLayer();
+        renderGasLayer();
+        renderSidebarList();
+      } catch (err) {
+        console.error(err);
+        showLoadError(
+          `❌ 地圖資料載入失敗：${err.message}<br>` +
+          "請確認你是透過本機伺服器（http://localhost:8000）或 GitHub Pages 正式網址開啟，且 data/ 資料夾放在 index.html 同一層。"
+        );
+      }
+    }
+
+    // 繪製國家公園面圖層
+    function renderParksLayer() {
+      parksLayerGroup.clearLayers();
+      L.geoJSON(
+        { type: "FeatureCollection", features: state.parks },
+        {
+          style: {
+            color: "#4ade80",
+            weight: 1.8,
+            dashArray: "6 4",
+            fillColor: "#22c55e",
+            fillOpacity: 0.14,
+          },
+          onEachFeature: (feature, layer) => {
+            const p = feature.properties;
+            layer.bindPopup(
+              `<div class="popup-card">
+                <h4>🏞 ${p.name}</h4>
+                <div class="popup-meta">${p.area_type}｜資料來源：${p.source}</div>
+                <div class="popup-desc">騎行進入國家公園範圍時，請放慢車速、留意野生動物與高海拔氣溫變化，並遵守無痕旅遊規範。</div>
+              </div>`
+            );
+          },
+        }
+      ).addTo(parksLayerGroup);
+    }
+
+    // 繪製 8 條景觀公路線圖層
+    function renderRoutesLayer() {
+      routesLayerGroup.clearLayers();
+      routeLeafletMap.clear();
+
+      state.routes.forEach((feat) => {
+        const p = feat.properties;
+        const baseColor = SCENERY_COLORS[p.scenery] || "#38bdf8";
+
+        const layer = L.geoJSON(feat, {
+          style: {
+            color: baseColor,
+            weight: 4.5,
+            opacity: 0.85,
+            lineCap: "round",
+            lineJoin: "round",
+          },
+        });
+
+        layer.on("click", () => selectRoute(p.id, true));
+        layer.on("mouseover", () => {
+          if (state.activeRouteId !== p.id) {
+            layer.setStyle({ weight: 6.5, opacity: 1 });
+          }
+        });
+        layer.on("mouseout", () => {
+          if (state.activeRouteId !== p.id) {
+            layer.setStyle({ weight: 4.5, opacity: state.activeRouteId ? 0.38 : 0.85 });
+          }
+        });
+
+        layer.bindTooltip(
+          `<b>${p.full_name}</b><br>${p.length_km} km｜最高 ${p.max_elev_m} m`,
+          { sticky: true }
+        );
+
+        layer.addTo(routesLayerGroup);
+        routeLeafletMap.set(p.id, { layer, feature: feat, baseColor });
+      });
+    }
+
+    // 繪製 48 處精選沿途風景點
+    function renderSpotsLayer() {
+      spotsLayerGroup.clearLayers();
+      spotMarkers.length = 0;
+
+      state.spots.forEach((feat) => {
+        const p = feat.properties;
+        const [lon, lat] = feat.geometry.coordinates;
+        const fillColor = SPOT_COLORS[p.category] || "#f43f5e";
+        const routeObj = routeLeafletMap.get(p.route_id);
+        const routeTitle = routeObj ? routeObj.feature.properties.full_name : p.route_id;
+
+        const marker = L.circleMarker([lat, lon], {
+          radius: 6.5,
+          color: "#ffffff",
+          weight: 2,
+          fillColor,
+          fillOpacity: 0.94,
+        });
+
+        marker.bindPopup(
+          `<div class="popup-card">
+            <h4>📸 ${p.name}</h4>
+            <div class="popup-meta">
+              ${p.category}｜海拔約 ${p.elevation_m} m｜建議停留 ${p.stay_min} 分鐘
+            </div>
+            <div class="popup-desc">
+              ${p.tip}<br>
+              <span style="color:#a3bdb5; font-size:11px; display:inline-block; margin-top:6px;">
+                所屬路線：${routeTitle}（里程約 ${p.km_mark} km 處）
+              </span>
+            </div>
+          </div>`
+        );
+
+        marker.bindTooltip(`${p.name}（${p.elevation_m}m）`, { direction: "top", offset: [0, -6] });
+        marker.on("click", () => {
+          // 若點擊景點時還沒選中該路線，自動同步選中路線並載入高程剖面
+          if (state.activeRouteId !== p.route_id) {
+            selectRoute(p.route_id, false);
+          }
+        });
+
+        marker.addTo(spotsLayerGroup);
+        spotMarkers.push({ marker, feature: feat });
+      });
+    }
+
+    // 繪製 65 座沿線機車加油站
+    function renderGasLayer() {
+      gasLayerGroup.clearLayers();
+      gasMarkers.length = 0;
+
+      state.gasStations.forEach((feat) => {
+        const p = feat.properties;
+        const [lon, lat] = feat.geometry.coordinates;
+
+        const marker = L.circleMarker([lat, lon], {
+          radius: 5,
+          color: "#111827",
+          weight: 1.5,
+          fillColor: "#facc15",
+          fillOpacity: 0.95,
+        });
+
+        const hoursText = p.opening_hours ? `<br>營業時間：${p.opening_hours}` : "";
+        marker.bindPopup(
+          `<div class="popup-card">
+            <h4>⛽ ${p.name}</h4>
+            <div class="popup-meta">沿線補給站｜距離公路約 ${p.dist_to_route_m} 公尺</div>
+            <div class="popup-desc">
+              ${p.brand ? `品牌：${p.brand}` : "機車中途加油補給點"}${hoursText}
+            </div>
+          </div>`
+        );
+        marker.bindTooltip(`⛽ ${p.name}`, { direction: "top", offset: [0, -5] });
+        marker.addTo(gasLayerGroup);
+        gasMarkers.push({ marker, feature: feat });
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. 左側清單渲染、搜尋與篩選邏輯
+    // -------------------------------------------------------------------------
+    function formatDuration(minutes) {
+      const h = Math.floor(minutes / 60);
+      const m = minutes % 60;
+      return h > 0 ? `${h} 小時 ${m} 分` : `${m} 分鐘`;
+    }
+
+    function updatePointVisibility() {
+      spotMarkers.forEach(({ marker, feature }) => {
+        const show = !state.focusOnlyMode || !state.activeRouteId || feature.properties.route_id === state.activeRouteId;
+        if (show) {
+          if (!spotsLayerGroup.hasLayer(marker)) spotsLayerGroup.addLayer(marker);
+        } else {
+          if (spotsLayerGroup.hasLayer(marker)) spotsLayerGroup.removeLayer(marker);
+        }
+      });
+
+      gasMarkers.forEach(({ marker, feature }) => {
+        const show = !state.focusOnlyMode || !state.activeRouteId || feature.properties.route_id === state.activeRouteId;
+        if (show) {
+          if (!gasLayerGroup.hasLayer(marker)) gasLayerGroup.addLayer(marker);
+        } else {
+          if (gasLayerGroup.hasLayer(marker)) gasLayerGroup.removeLayer(marker);
+        }
+      });
+    }
+
+    function renderSidebarList() {
+      const container = document.getElementById("routeList");
+      const statusText = document.getElementById("listStatusText");
+      const q = state.searchQuery.trim().toLowerCase();
+
+      // 篩選符合風景類型與關鍵字的路線
+      const filteredRoutes = state.routes.filter((f) => {
+        const p = f.properties;
+        const sceneryMatch = state.activeScenery === "全部" || p.scenery === state.activeScenery;
+        if (!sceneryMatch) return false;
+        if (!q) return true;
+        // 同時比對路線資訊與所屬沿途景點
+        const routeText = `${p.code} ${p.name} ${p.region} ${p.scenery} ${p.summary} ${(p.passed_areas || []).join(" ")}`.toLowerCase();
+        if (routeText.includes(q)) return true;
+        return state.spots.some(
+          (s) => s.properties.route_id === p.id && `${s.properties.name} ${s.properties.tip} ${s.properties.category}`.toLowerCase().includes(q)
+        );
+      });
+
+      // 若有輸入關鍵字，額外找出直接命中的景點，提供一鍵飛躍定位
+      const matchedSpots = q
+        ? state.spots.filter((s) =>
+            `${s.properties.name} ${s.properties.category} ${s.properties.tip}`.toLowerCase().includes(q)
+          )
+        : [];
+
+      statusText.textContent = `顯示 ${filteredRoutes.length} / ${state.routes.length} 條路線`;
+      container.innerHTML = "";
+
+      if (matchedSpots.length > 0) {
+        const spotHeading = document.createElement("div");
+        spotHeading.className = "section-label";
+        spotHeading.style.marginBottom = "6px";
+        spotHeading.innerHTML = `<span>🔍 符合關鍵字的風景點（${matchedSpots.length} 處）</span>`;
+        container.appendChild(spotHeading);
+
+        matchedSpots.slice(0, 6).forEach((s) => {
+          const sp = s.properties;
+          const div = document.createElement("div");
+          div.className = "spot-search-result";
+          div.style.marginBottom = "8px";
+          div.innerHTML = `
+            <div class="spot-item-head">
+              <span>📸 ${sp.name}</span>
+              <span class="spot-km">${sp.elevation_m} m</span>
+            </div>
+            <div class="spot-tip">${sp.category}・${sp.tip}</div>
+          `;
+          div.addEventListener("click", () => focusSpot(s));
+          container.appendChild(div);
+        });
+      }
+
+      if (filteredRoutes.length === 0) {
+        container.innerHTML += `<div style="padding:20px; text-align:center; color:#a3bdb5; font-size:13px;">找不到符合條件的景觀公路，請嘗試其他關鍵字或點選「全部」。</div>`;
+        return;
+      }
+
+      filteredRoutes.forEach((feat) => {
+        const p = feat.properties;
+        const isActive = state.activeRouteId === p.id;
+        const badgeColor = SCENERY_COLORS[p.scenery] || "#38bdf8";
+
+        const card = document.createElement("div");
+        card.className = `route-card ${isActive ? "active" : ""}`;
+
+        const parkHtml =
+          p.passed_areas && p.passed_areas.length > 0
+            ? `<div class="park-tag">🏞 經過：${p.passed_areas.join("、")}</div>`
+            : "";
+
+        card.innerHTML = `
+          <div class="route-top">
+            <span class="route-code" style="background:${badgeColor}; color:#071b16;">${p.code}</span>
+            <span class="route-region">${p.region}・${p.scenery}・${p.difficulty}</span>
+          </div>
+          <div class="route-name">${p.name}</div>
+          <div class="route-metrics">
+            <span>📏 ${p.length_km} km</span>
+            <span>⏱ ${formatDuration(p.est_minutes)}</span>
+            <span>⛰ 最高 ${p.max_elev_m} m</span>
+            <span>↗ +${p.ascent_m} m</span>
+          </div>
+          ${parkHtml}
+        `;
+
+        card.addEventListener("click", () => selectRoute(p.id, true));
+
+        // 若此卡片為目前選中路線，直接在下方展開該路線簡介與沿途必停景點
+        if (isActive) {
+          const routeSpots = state.spots
+            .filter((s) => s.properties.route_id === p.id)
+            .sort((a, b) => a.properties.km_mark - b.properties.km_mark);
+
+          const spotsWrap = document.createElement("div");
+          spotsWrap.className = "spots-panel";
+          spotsWrap.innerHTML = `
+            <div style="font-size:12px; color:#d1e7e0; line-height:1.5;">${p.summary}</div>
+            <div class="section-label"><span>沿途推薦停靠點（${routeSpots.length} 處）</span><span>依里程排序</span></div>
+          `;
+
+          routeSpots.forEach((s) => {
+            const sp = s.properties;
+            const item = document.createElement("div");
+            item.className = "spot-item";
+            item.innerHTML = `
+              <div class="spot-item-head">
+                <span>📍 ${sp.name}</span>
+                <span class="spot-km">${sp.km_mark} km｜${sp.elevation_m} m</span>
+              </div>
+              <div class="spot-tip">${sp.tip}</div>
+            `;
+            item.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              focusSpot(s);
+            });
+            spotsWrap.appendChild(item);
+          });
+
+          card.appendChild(spotsWrap);
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    // 聚焦到單一風景點並開啟資訊卡
+    function focusSpot(spotFeature) {
+      const p = spotFeature.properties;
+      const [lon, lat] = spotFeature.geometry.coordinates;
+      if (state.activeRouteId !== p.route_id) {
+        selectRoute(p.route_id, false);
+      }
+      map.flyTo([lat, lon], 13, { duration: 0.7 });
+      const found = spotMarkers.find(
+        (m) => m.feature.properties.name === p.name && m.feature.properties.route_id === p.route_id
+      );
+      if (found) {
+        if (!spotsLayerGroup.hasLayer(found.marker)) {
+          spotsLayerGroup.addLayer(found.marker);
+        }
+        setTimeout(() => found.marker.openPopup(), 450);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. 選中景觀公路：高亮路線、按需載入高程剖面 JSON 並繪製剖面圖
+    // -------------------------------------------------------------------------
+    async function selectRoute(routeId, shouldFitBounds = true) {
+      state.activeRouteId = routeId;
+
+      // 更新地圖上所有路線樣式（選中路線改為粗暖橘色，其餘半透明退居背景）
+      routeLeafletMap.forEach(({ layer, baseColor }, id) => {
+        if (id === routeId) {
+          layer.setStyle({ color: "#f59e0b", weight: 6.5, opacity: 1 });
+          layer.bringToFront();
+        } else {
+          layer.setStyle({ color: baseColor, weight: 3.5, opacity: 0.35 });
+        }
+      });
+
+      const entry = routeLeafletMap.get(routeId);
+      if (!entry) return;
+      const p = entry.feature.properties;
+
+      if (shouldFitBounds) {
+        map.fitBounds(entry.layer.getBounds(), { padding: [45, 45] });
+      }
+
+      updatePointVisibility();
+      renderSidebarList();
+
+      // 更新底部儀表板數值
+      const drawer = document.getElementById("profileDrawer");
+      drawer.classList.remove("hidden");
+      document.getElementById("btnToggleProfile").style.display = "inline-flex";
+      document.getElementById("btnToggleProfile").classList.add("active");
+
+      const codeEl = document.getElementById("profileRouteCode");
+      codeEl.textContent = p.code;
+      codeEl.style.background = SCENERY_COLORS[p.scenery] || "#f59e0b";
+      document.getElementById("profileRouteName").textContent = p.name;
+      document.getElementById("statDist").textContent = `${p.length_km} km`;
+      document.getElementById("statTime").textContent = formatDuration(p.est_minutes);
+      document.getElementById("statPeak").textContent = `${p.max_elev_m} m`;
+      document.getElementById("statUp").textContent = `+${p.ascent_m} m`;
+      document.getElementById("statDown").textContent = `-${p.descent_m} m`;
+      document.getElementById("profileSeasonHint").textContent = `最佳賞景季節：${p.best_season}`;
+
+      const parkBadge = document.getElementById("profileParkBadge");
+      if (p.passed_areas && p.passed_areas.length > 0) {
+        parkBadge.textContent = `🏞 經過 ${p.passed_areas.join("、")}`;
+        parkBadge.style.display = "inline-block";
+      } else {
+        parkBadge.style.display = "none";
+      }
+
+      // 讓 Leaflet 在底部剖面展開後重新計算地圖視窗大小
+      setTimeout(() => map.invalidateSize(), 260);
+
+      // 按需載入該路線的獨立高程剖面 JSON（學長簡報步驟 2 的拆檔架構）
+      try {
+        let profile = state.profileCache[routeId];
+        if (!profile) {
+          const res = await fetch(`data/profiles/${routeId}.json`);
+          if (!res.ok) throw new Error(`無法載入高程檔 data/profiles/${routeId}.json`);
+          profile = await res.json();
+          state.profileCache[routeId] = profile;
+        }
+        state.currentProfile = profile;
+        state.hoverIdx = -1;
+        drawElevationChart();
+      } catch (err) {
+        console.error(err);
+        showLoadError(`⚠️ 高程剖面載入失敗：${err.message}`);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. 互動式高程剖面圖繪製（支援 Retina 高解析度、景點標註與滑鼠地圖聯動）
+    // -------------------------------------------------------------------------
+    const canvas = document.getElementById("elevationCanvas");
+    const chartWrap = document.getElementById("chartWrap");
+    const chartTooltip = document.getElementById("chartTooltip");
+
+    const CHART_PAD = { top: 24, right: 20, bottom: 26, left: 52 };
+
+    function getChartMetrics() {
+      const rect = chartWrap.getBoundingClientRect();
+      const w = Math.max(300, Math.floor(rect.width));
+      const h = Math.max(130, Math.floor(rect.height));
+      return {
+        w,
+        h,
+        plotW: w - CHART_PAD.left - CHART_PAD.right,
+        plotH: h - CHART_PAD.top - CHART_PAD.bottom,
+      };
+    }
+
+    function drawElevationChart() {
+      const profile = state.currentProfile;
+      if (!profile || !profile.points || profile.points.length < 2) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const { w, h, plotW, plotH } = getChartMetrics();
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const pts = profile.points;
+      const maxKm = pts[pts.length - 1].km || 1;
+      const rawMaxE = Math.max(...pts.map((p) => p.elev));
+      const rawMinE = Math.min(...pts.map((p) => p.elev));
+      const minE = Math.max(0, Math.floor((rawMinE - 20) / 50) * 50);
+      const span = Math.max(100, rawMaxE - minE);
+      const maxE = Math.ceil((minE + span * 1.12) / 50) * 50;
+
+      const xOf = (km) => CHART_PAD.left + (km / maxKm) * plotW;
+      const yOf = (elev) => CHART_PAD.top + plotH - ((elev - minE) / (maxE - minE)) * plotH;
+
+      // 繪製水平海拔格線與 Y 軸數字
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#94b5ab";
+      ctx.font = "11px ui-monospace, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      const ySteps = 4;
+      for (let i = 0; i <= ySteps; i++) {
+        const val = Math.round(minE + ((maxE - minE) * i) / ySteps);
+        const y = yOf(val);
+        ctx.beginPath();
+        ctx.moveTo(CHART_PAD.left, y);
+        ctx.lineTo(CHART_PAD.left + plotW, y);
+        ctx.stroke();
+        ctx.fillText(`${val} m`, CHART_PAD.left - 8, y);
+      }
+
+      // 繪製 X 軸里程刻度
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      const xTicks = 5;
+      for (let i = 0; i <= xTicks; i++) {
+        const km = (maxKm * i) / xTicks;
+        const x = xOf(km);
+        ctx.fillText(`${km.toFixed(1)} km`, x, CHART_PAD.top + plotH + 7);
+      }
+
+      // 繪製高程面積漸層填色
+      const grad = ctx.createLinearGradient(0, CHART_PAD.top, 0, CHART_PAD.top + plotH);
+      grad.addColorStop(0, "rgba(245, 158, 11, 0.42)");
+      grad.addColorStop(1, "rgba(20, 184, 166, 0.03)");
+
+      ctx.beginPath();
+      ctx.moveTo(xOf(pts[0].km), CHART_PAD.top + plotH);
+      pts.forEach((pt) => ctx.lineTo(xOf(pt.km), yOf(pt.elev)));
+      ctx.lineTo(xOf(pts[pts.length - 1].km), CHART_PAD.top + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 繪製高程折線主曲線
+      ctx.beginPath();
+      pts.forEach((pt, idx) => {
+        const x = xOf(pt.km);
+        const y = yOf(pt.elev);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // 產生精簡好讀的剖面圖景點名稱（去除冗長後綴避免截斷）
+      const formatShortSpotName = (raw) => {
+        const cleaned = raw
+          .replace(/（.*?）/g, "")
+          .replace(/／.*$/, "")
+          .replace(/(國家森林遊樂區|遊客中心|青青草原|海濱公園|風景區|遊憩區|觀景台|停車場|步道口|大草原觀海亭|陸連島觀景台|二延平觀雲平台|茶業博物館|標誌公園|標誌|鐵馬驛站|景觀台|景觀)$/g, "");
+        return cleaned.length > 6 ? cleaned.slice(0, 6) : cleaned;
+      };
+
+      // 標出本路線沿途精選風景點（優先確保最高點與重要地標不被鄰近標籤遮蓋）
+      const routeSpots = state.spots
+        .filter((s) => s.properties.route_id === profile.route_id)
+        .map((s) => {
+          const sp = s.properties;
+          let bestPt = pts[0];
+          let bestDiff = Infinity;
+          for (const pt of pts) {
+            const d = Math.abs(pt.km - sp.km_mark);
+            if (d < bestDiff) {
+              bestDiff = d;
+              bestPt = pt;
+            }
+          }
+          return {
+            name: formatShortSpotName(sp.name),
+            elev: bestPt.elev,
+            sx: xOf(bestPt.km),
+            sy: yOf(bestPt.elev),
+          };
+        });
+
+      // 先繪製全部景點圓點
+      routeSpots.forEach((item) => {
+        ctx.beginPath();
+        ctx.arc(item.sx, item.sy, 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = "#14b8a6";
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      });
+
+      // 依海拔由高到低排定標籤優先權（如武嶺亭優先顯示），並檢查水平間距防重疊
+      const placedLabelXs = [];
+      [...routeSpots]
+        .sort((a, b) => b.elev - a.elev)
+        .forEach((item) => {
+          const tooClose = placedLabelXs.some((px) => Math.abs(px - item.sx) < 72);
+          if (!tooClose && item.sx > CHART_PAD.left + 20 && item.sx < CHART_PAD.left + plotW - 22) {
+            ctx.fillStyle = "#d1fae5";
+            ctx.font = "10.5px 'Noto Sans TC', sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(item.name, item.sx, Math.max(CHART_PAD.top - 4, item.sy - 7));
+            placedLabelXs.push(item.sx);
+          }
+        });
+
+      // 繪製滑鼠懸停十字基準線與高亮點
+      if (state.hoverIdx >= 0 && state.hoverIdx < pts.length) {
+        const hp = pts[state.hoverIdx];
+        const hx = xOf(hp.km);
+        const hy = yOf(hp.elev);
+
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.moveTo(hx, CHART_PAD.top);
+        ctx.lineTo(hx, CHART_PAD.top + plotH);
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(hx, hy, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#ef4444";
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // 處理剖面圖滑鼠互動（即時計算坡度並同步地圖標記點）
+    chartWrap.addEventListener("mousemove", (e) => {
+      const profile = state.currentProfile;
+      if (!profile || !profile.points || profile.points.length < 2) return;
+
+      const rect = chartWrap.getBoundingClientRect();
+      const { plotW } = getChartMetrics();
+      const relX = e.clientX - rect.left - CHART_PAD.left;
+      if (relX < 0 || relX > plotW) {
+        clearProfileHover();
+        return;
+      }
+
+      const pts = profile.points;
+      const maxKm = pts[pts.length - 1].km || 1;
+      const targetKm = (relX / plotW) * maxKm;
+
+      // 找最接近的頂點
+      let bestIdx = 0;
+      let bestDiff = Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const d = Math.abs(pts[i].km - targetKm);
+        if (d < bestDiff) {
+          bestDiff = d;
+          bestIdx = i;
+        }
+      }
+
+      state.hoverIdx = bestIdx;
+      const pt = pts[bestIdx];
+
+      // 估算局部坡度（%）
+      const prevPt = pts[Math.max(0, bestIdx - 1)];
+      const nextPt = pts[Math.min(pts.length - 1, bestIdx + 1)];
+      const distM = (nextPt.km - prevPt.km) * 1000;
+      const grade = distM > 10 ? (((nextPt.elev - prevPt.elev) / distM) * 100).toFixed(1) : "0.0";
+
+      // 同步顯示地圖紅點
+      hoverMapMarker.setLatLng([pt.lat, pt.lon]);
+      if (!map.hasLayer(hoverMapMarker)) hoverMapMarker.addTo(map);
+
+      // 顯示提示框並避免超出右側邊界
+      chartTooltip.innerHTML = `
+        <b>里程 ${pt.km.toFixed(1)} km</b>｜海拔 <b style="color:#fde047;">${Math.round(pt.elev)} m</b><br>
+        <span style="color:#94b5ab;">局部坡度：${Number(grade) > 0 ? "+" : ""}${grade}%</span>
+      `;
+      chartTooltip.style.display = "block";
+      const tipX = Math.min(rect.width - 175, Math.max(8, e.clientX - rect.left + 12));
+      chartTooltip.style.left = `${tipX}px`;
+      chartTooltip.style.top = `8px`;
+
+      drawElevationChart();
+    });
+
+    chartWrap.addEventListener("mouseleave", clearProfileHover);
+
+    chartWrap.addEventListener("click", () => {
+      const profile = state.currentProfile;
+      if (!profile || state.hoverIdx < 0) return;
+      const pt = profile.points[state.hoverIdx];
+      map.flyTo([pt.lat, pt.lon], Math.max(map.getZoom(), 13), { duration: 0.6 });
+    });
+
+    function clearProfileHover() {
+      state.hoverIdx = -1;
+      chartTooltip.style.display = "none";
+      if (map.hasLayer(hoverMapMarker)) map.removeLayer(hoverMapMarker);
+      drawElevationChart();
+    }
+
+    window.addEventListener("resize", () => {
+      if (state.currentProfile) drawElevationChart();
+    });
+
+    // -------------------------------------------------------------------------
+    // 6. 工具列與篩選事件綁定
+    // -------------------------------------------------------------------------
+    const searchInput = document.getElementById("searchInput");
+    const searchClear = document.getElementById("searchClear");
+
+    searchInput.addEventListener("input", () => {
+      state.searchQuery = searchInput.value;
+      searchClear.classList.toggle("visible", state.searchQuery.length > 0);
+      renderSidebarList();
+    });
+
+    searchClear.addEventListener("click", () => {
+      searchInput.value = "";
+      state.searchQuery = "";
+      searchClear.classList.remove("visible");
+      renderSidebarList();
+    });
+
+    document.getElementById("sceneryChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      document.querySelectorAll("#sceneryChips .chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      state.activeScenery = btn.dataset.scenery;
+      renderSidebarList();
+    });
+
+    document.getElementById("btnToggleSidebar").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("collapsed");
+      setTimeout(() => {
+        map.invalidateSize();
+        if (state.currentProfile) drawElevationChart();
+      }, 270);
+    });
+
+    document.getElementById("btnFitTaiwan").addEventListener("click", () => {
+      state.activeRouteId = null;
+      state.focusOnlyMode = false;
+      document.getElementById("btnFocusOnly").classList.remove("active");
+      routeLeafletMap.forEach(({ layer, baseColor }) => {
+        layer.setStyle({ color: baseColor, weight: 4.5, opacity: 0.85 });
+      });
+      updatePointVisibility();
+      renderSidebarList();
+      map.flyTo([23.75, 121.05], 8, { duration: 0.7 });
+    });
+
+    document.getElementById("btnFocusOnly").addEventListener("click", (e) => {
+      state.focusOnlyMode = !state.focusOnlyMode;
+      e.currentTarget.classList.toggle("active", state.focusOnlyMode);
+      updatePointVisibility();
+    });
+
+    const toggleProfilePanel = () => {
+      const drawer = document.getElementById("profileDrawer");
+      const hidden = drawer.classList.toggle("hidden");
+      document.getElementById("btnToggleProfile").classList.toggle("active", !hidden);
+      setTimeout(() => {
+        map.invalidateSize();
+        if (!hidden && state.currentProfile) drawElevationChart();
+      }, 260);
+    };
+
+    document.getElementById("btnCloseProfile").addEventListener("click", toggleProfilePanel);
+    document.getElementById("btnToggleProfile").addEventListener("click", toggleProfilePanel);
+
+    // 啟動初始化載入
+    loadInitialData();
+  </script>
+</body>
+</html>
