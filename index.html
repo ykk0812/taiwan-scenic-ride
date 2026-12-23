@@ -322,7 +322,7 @@
       top: var(--ribbon-bottom);
       right: 14px;
       bottom: 14px;
-      width: 396px;
+      width: 436px;
       max-width: calc(100vw - 28px);
       z-index: 950;
       background: var(--glass-bg);
@@ -648,47 +648,166 @@
     .mini-icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
     .mini-icon-btn.del:hover { border-color: #dc2626; color: #dc2626; background: #fef2f2; }
 
-    /* 日光天空藍逐站抵達時刻天氣卡 */
+    /* 日光天空藍逐站抵達時刻天氣卡（放大雙排卡片式排版，絕不斷行跑版） */
     .weather-card {
-      background: linear-gradient(160deg, #eff8ff 0%, #f5faff 100%);
-      border: 1px solid #bae6fd;
-      border-radius: 13px;
-      padding: 9px 11px;
-      font-size: 11.6px;
-      line-height: 1.5;
+      background: linear-gradient(160deg, #e8f5ff 0%, #f3f9ff 100%);
+      border: 1px solid #93c5fd;
+      border-radius: 14px;
+      padding: 11px 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
       color: #0c4a6e;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .weather-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
-    .weather-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+    .weather-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .weather-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+    .weather-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
     .w-tab {
-      padding: 2.5px 8px;
+      padding: 3.5px 9px;
       border-radius: 999px;
       border: 1px solid #93c5fd;
       background: #fff;
       color: #0369a1;
-      font-size: 10.5px;
+      font-size: 11.2px;
       font-weight: 700;
       cursor: pointer;
       font-family: inherit;
+      white-space: nowrap;
     }
     .w-tab.active { background: #0284c7; color: #fff; border-color: #0284c7; }
-    .weather-line {
+    .weather-stop-list { display: flex; flex-direction: column; gap: 7px; }
+    .weather-stop-item {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(2, 132, 199, 0.2);
+      border-radius: 11px;
+      padding: 8px 10px;
       display: flex;
+      flex-direction: column;
+      gap: 5px;
+      box-shadow: 0 1px 4px rgba(15, 36, 62, 0.04);
+    }
+    .w-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .w-stop-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .w-role-pill {
+      font-size: 10.8px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--coral-soft);
+      color: var(--coral);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .w-role-pill.origin { background: #dcfce7; color: #15803d; }
+    .w-stop-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .w-clock-pill {
+      font-size: 11.2px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #fff7ed;
+      color: #c2410c;
+      border: 1px solid #fed7aa;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .w-clock-pill.origin { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .w-row-metrics {
+      display: flex;
+      align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding: 3px 0;
-      border-bottom: 1px dashed rgba(2, 132, 199, 0.18);
+      flex-wrap: wrap;
+      font-size: 12.4px;
     }
-    .weather-line:last-of-type { border-bottom: none; }
+    .w-cond-temp {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      color: var(--navy);
+      white-space: nowrap;
+    }
+    .w-temp-big { font-size: 14px; font-weight: 800; color: #0284c7; }
+    .w-metric-chips { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .w-metric-chip {
+      font-size: 11.6px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 7px;
+      background: #f0f9ff;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      white-space: nowrap;
+    }
+    .w-metric-chip.rain-high { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
     .weather-tip {
-      margin-top: 6px;
-      padding: 5px 8px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.8);
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(234, 88, 12, 0.2);
       color: #9a3412;
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 11.8px;
+      font-weight: 700;
     }
+
+    /* 天氣放大檢視彈窗（適合報告投影或細看多站氣象） */
+    .weather-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 2100;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .weather-modal-backdrop.open { display: flex; }
+    .weather-modal {
+      width: min(680px, 95vw);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: var(--shadow-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .weather-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .weather-modal .weather-stop-item { padding: 10px 14px; }
+    .weather-modal .w-stop-name { font-size: 14.5px; }
+    .weather-modal .w-temp-big { font-size: 16px; }
+    .weather-modal .w-metric-chip { font-size: 12.8px; padding: 3px 10px; }
 
     .export-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
@@ -744,7 +863,7 @@
       position: fixed;
       left: 14px;
       bottom: 38px;
-      right: 424px;
+      right: 464px;
       height: 226px;
       z-index: 900;
       background: var(--glass-strong);
@@ -1233,6 +1352,17 @@
   <!-- 左下角座標顯示膠囊 -->
   <div id="coordReadout" class="coord-pill">WGS84 (EPSG:4326)｜移動游標檢視座標</div>
 
+  <!-- 逐站抵達時刻天氣放大檢視彈窗 -->
+  <div id="weatherModalBackdrop" class="weather-modal-backdrop">
+    <div class="weather-modal">
+      <div class="weather-modal-head">
+        <h3 style="font-size:16px; color:var(--navy); font-weight:800;">☁️ 逐站抵達時刻天氣詳情</h3>
+        <button id="btnCloseWeatherModal" class="btn" style="padding:5px 11px;">關閉 ✕</button>
+      </div>
+      <div id="weatherModalBody"></div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // 島嶼機旅｜台灣機車賞景旅遊規劃 Web GIS（4.0 全新明亮浮動式介面）
@@ -1614,9 +1744,10 @@
     function getFitPadding() {
       const dockHidden = document.getElementById("rightDock").classList.contains("collapsed");
       const elevHidden = document.getElementById("profileDrawer").classList.contains("hidden");
+      const dockW = window.innerWidth <= 960 ? 372 : 466;
       return {
         paddingTopLeft: [54, 96],
-        paddingBottomRight: [dockHidden ? 40 : 428, elevHidden ? 50 : 265],
+        paddingBottomRight: [dockHidden ? 40 : dockW, elevHidden ? 50 : 265],
       };
     }
 
@@ -1695,12 +1826,15 @@
       let addedFeat = null;
       if (idx >= 0) {
         state.orderedStopNames.splice(idx, 1);
-        showToast(`已從行程移出：${spotName}`, false, 2200);
+        autoOptimizeSelectedOrder();
+        showToast(`已移出並自動重新順路排列：${spotName}`, false, 2200);
       } else {
         if (state.orderedStopNames.length >= 6) { showToast("⚠️ 單趟最多選擇 6 個景點！", true, 2800); return; }
         state.orderedStopNames.push(spotName);
+        autoOptimizeSelectedOrder();
         addedFeat = state.spots.find((f) => f.properties.name === spotName) || null;
-        showToast(`✅ 已加入第 ${state.orderedStopNames.length} 站：${spotName}`, false, 2400);
+        const newPos = state.orderedStopNames.indexOf(spotName) + 1;
+        showToast(`✅ 已加入並自動順路排至第 ${newPos} 站：${spotName}`, false, 2400);
       }
       renderSelectedSpotPins(addedFeat);
       updateBuildButton();
@@ -1980,6 +2114,8 @@
             state.orderedStopNames.push(p.name);
             justAdded = feature;
           }
+          // 每次勾選或取消景點後，立即依起點與景點空間位置自動順路排序，紅針編號同步更新
+          autoOptimizeSelectedOrder();
           renderSelectedSpotPins(justAdded);
           renderNearbySpots();
           updateBuildButton();
@@ -1999,7 +2135,56 @@
       document.getElementById("badgeSelectedCount").textContent = `${count} 站`;
     }
 
-    function orderStopsOptimally(origin, spotFeatures) {
+    // 精確全域最佳順路演算法（最多 6 站 = 720 種排列，毫秒內求出不繞路的最短順遊順序）
+    // 支援傳入實際機車路網距離矩陣（distMatrix），無矩陣時自動使用直線距離
+    function orderStopsOptimally(origin, spotFeatures, isRoundTrip = false, distMatrix = null) {
+      const n = spotFeatures.length;
+      if (n <= 1) return [...spotFeatures];
+
+      // 預先建立 (n+1) x (n+1) 距離查表：索引 0 為起點，1..n 為各景點
+      const pts = [
+        { lat: origin.lat, lon: origin.lon },
+        ...spotFeatures.map((f) => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] })),
+      ];
+      const cost = Array.from({ length: n + 1 }, (_, i) =>
+        Array.from({ length: n + 1 }, (_, j) => {
+          if (i === j) return 0;
+          if (distMatrix && distMatrix[i] && distMatrix[i][j] != null) return distMatrix[i][j];
+          return haversineKm(pts[i].lat, pts[i].lon, pts[j].lat, pts[j].lon) * 1.35;
+        })
+      );
+
+      // 若站數 <= 7，窮舉所有排列找出全域真正最順路（絕不走回頭路）
+      if (n <= 7) {
+        let bestCost = Infinity;
+        let bestPerm = null;
+        const used = new Array(n + 1).fill(false);
+        const cur = [];
+
+        function dfs(prevIdx, accCost) {
+          if (accCost >= bestCost) return;
+          if (cur.length === n) {
+            const total = isRoundTrip ? accCost + cost[prevIdx][0] : accCost;
+            if (total < bestCost) {
+              bestCost = total;
+              bestPerm = [...cur];
+            }
+            return;
+          }
+          for (let i = 1; i <= n; i++) {
+            if (used[i]) continue;
+            used[i] = true;
+            cur.push(i);
+            dfs(i, accCost + cost[prevIdx][i]);
+            cur.pop();
+            used[i] = false;
+          }
+        }
+        dfs(0, 0);
+        if (bestPerm) return bestPerm.map((idx) => spotFeatures[idx - 1]);
+      }
+
+      // 備援最近鄰法
       const remaining = [...spotFeatures];
       const ordered = [];
       let curLat = origin.lat, curLon = origin.lon;
@@ -2016,6 +2201,54 @@
         curLat = chosen.geometry.coordinates[1];
       }
       return ordered;
+    }
+
+    // 勾選景點當下即時依空間位置重新順路排序（不需等待 API，地圖紅針立刻順排）
+    function autoOptimizeSelectedOrder() {
+      if (!state.origin || state.orderedStopNames.length <= 1) return;
+      const isRoundTrip = document.getElementById("chkRoundTrip").checked;
+      const feats = state.orderedStopNames.map((name) => state.spots.find((f) => f.properties.name === name)).filter(Boolean);
+      const sorted = orderStopsOptimally(state.origin, feats, isRoundTrip, null);
+      state.orderedStopNames = sorted.map((f) => f.properties.name);
+    }
+
+    // 規劃路線時向 Valhalla 請求起點＋已選景點兩兩實際機車距離矩陣，排出最順的真實公路順序
+    async function optimizeStopsByMotorcycleRoad(origin, spotFeatures, isRoundTrip) {
+      if (spotFeatures.length <= 1) return [...spotFeatures];
+      const locs = [
+        { lat: origin.lat, lon: origin.lon },
+        ...spotFeatures.map((f) => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] })),
+      ];
+      const cacheKey = "tsp41_" + (isRoundTrip ? "1_" : "0_") + locs.map((l) => `${l.lat.toFixed(3)},${l.lon.toFixed(3)}`).join("|");
+      const cachedMatrix = cacheGet(cacheKey);
+      if (cachedMatrix) {
+        return orderStopsOptimally(origin, spotFeatures, isRoundTrip, cachedMatrix);
+      }
+
+      try {
+        const res = await fetch("https://valhalla1.openstreetmap.de/sources_to_targets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sources: locs,
+            targets: locs,
+            costing: "motorcycle",
+            costing_options: { motorcycle: { use_highways: 0.0, use_tolls: 0.0, use_trails: 0.0 } },
+            units: "km",
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const rows = data.sources_to_targets || [];
+          if (rows.length === locs.length) {
+            const distMatrix = rows.map((row) => row.map((cell) => (cell && cell.distance != null ? cell.distance : null)));
+            cacheSet(cacheKey, distMatrix);
+            return orderStopsOptimally(origin, spotFeatures, isRoundTrip, distMatrix);
+          }
+        }
+      } catch { /* 連線逾時則自動退回直線精確 TSP */ }
+
+      return orderStopsOptimally(origin, spotFeatures, isRoundTrip, null);
     }
 
     async function autoRecommendTrip() {
@@ -2074,7 +2307,7 @@
       state.orderedStopNames = bestCombo.ordered.map((f) => f.properties.name);
       renderNearbySpots();
       updateBuildButton();
-      await buildPlannedRoute(true);
+      await buildPlannedRoute(false);
     }
 
     // -------------------------------------------------------------------------
@@ -2139,22 +2372,22 @@
       return out;
     }
 
-    async function buildPlannedRoute(keepManualOrder = true) {
+    async function buildPlannedRoute(keepManualOrder = false) {
       if (!state.origin || state.orderedStopNames.length === 0) return;
 
       let orderedStops = state.orderedStopNames.map((name) => state.spots.find((f) => f.properties.name === name)).filter(Boolean);
       if (orderedStops.length === 0) return;
-      if (!keepManualOrder) {
-        orderedStops = orderStopsOptimally(state.origin, orderedStops);
-        state.orderedStopNames = orderedStops.map((f) => f.properties.name);
-      }
 
       const btn = document.getElementById("btnBuildRoute");
       btn.disabled = true;
-      btn.textContent = "⏳ 規劃機車避國道路線與逐站天氣...";
+      btn.textContent = keepManualOrder ? "⏳ 規劃機車避國道路線與逐站天氣..." : "⏳ 計算最順路站序與機車路線...";
 
       try {
         const isRoundTrip = document.getElementById("chkRoundTrip").checked;
+        if (!keepManualOrder && orderedStops.length > 1) {
+          orderedStops = await optimizeStopsByMotorcycleRoad(state.origin, orderedStops, isRoundTrip);
+          state.orderedStopNames = orderedStops.map((f) => f.properties.name);
+        }
         const waypoints = [[state.origin.lon, state.origin.lat]];
         orderedStops.forEach((f) => waypoints.push(f.geometry.coordinates));
         if (isRoundTrip) waypoints.push([state.origin.lon, state.origin.lat]);
@@ -2428,6 +2661,7 @@
       const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originParam}&destination=${destParam}${wpParams.length ? `&waypoints=${encodeURIComponent(wpParams.join("|"))}` : ""}&travelmode=two-wheeler`;
 
       let weatherHtml = "";
+      let weatherBodyInner = "";
       if (trip.multiWeather && trip.multiWeather.length > 0) {
         const slot = state.weatherSlot;
         const depDate = new Date();
@@ -2436,12 +2670,32 @@
         else if (slot === "tom15") { depDate.setDate(depDate.getDate() + 1); depDate.setHours(15, 0, 0, 0); }
 
         let maxRain = 0, minTemp = 99, maxWind = 0;
-        const linesHtml = trip.multiWeather.map((w) => {
+        const cardsHtml = trip.multiWeather.map((w) => {
           const s = lookupArrivalWeather(w, depDate, slot === "now");
           maxRain = Math.max(maxRain, s.rain); minTemp = Math.min(minTemp, s.temp); maxWind = Math.max(maxWind, s.wind);
-          const shortN = w.name.length > 7 ? w.name.slice(0, 7) + "…" : w.name;
-          const timeBadge = w.offsetMin === 0 ? `<span style="color:#0284c7; font-size:10.5px; font-weight:700;">(${s.clockStr}出發)</span>` : `<span style="color:#c2410c; font-size:10.5px; font-weight:700;">(約${s.clockStr}抵)</span>`;
-          return `<div class="weather-line"><span><b>${w.label}</b> ${shortN} ${timeBadge}</span><span>${s.desc} <b>${s.temp}°C</b>・雨${s.rain}%・風${s.wind}</span></div>`;
+          const isOrig = w.offsetMin === 0 || w.label === "返程";
+          const roleClass = isOrig ? "w-role-pill origin" : "w-role-pill";
+          const clockClass = w.offsetMin === 0 ? "w-clock-pill origin" : "w-clock-pill";
+          const clockText = w.offsetMin === 0 ? `${s.clockStr} 出發` : `約 ${s.clockStr} 抵`;
+          const rainClass = s.rain >= 40 ? "w-metric-chip rain-high" : "w-metric-chip";
+          return `
+            <div class="weather-stop-item">
+              <div class="w-row-head">
+                <div class="w-stop-name-wrap">
+                  <span class="${roleClass}">${w.label}</span>
+                  <span class="w-stop-name" title="${w.name}">${w.name}</span>
+                </div>
+                <span class="${clockClass}">${clockText}</span>
+              </div>
+              <div class="w-row-metrics">
+                <span class="w-cond-temp">${s.desc} <span class="w-temp-big">${s.temp}°C</span></span>
+                <div class="w-metric-chips">
+                  <span class="${rainClass}">💧 降雨 ${s.rain}%</span>
+                  <span class="w-metric-chip">💨 風速 ${s.wind} km/h</span>
+                </div>
+              </div>
+            </div>
+          `;
         }).join("");
 
         const gearTips = [];
@@ -2451,14 +2705,18 @@
         if (gearTips.length === 0) gearTips.push("😎 沿途各站抵達時段天氣穩定，適合騎車看風景！");
 
         const tabBtn = (id, txt) => `<button class="w-tab ${slot === id ? "active" : ""}" data-wslot="${id}">${txt}</button>`;
+        weatherBodyInner = `
+          <div class="weather-tabs">${tabBtn("now", "現在出發")}${tabBtn("today15", "今15:00")}${tabBtn("tom09", "明09:00")}${tabBtn("tom15", "明15:00")}</div>
+          <div class="weather-stop-list">${cardsHtml}</div>
+          <div class="weather-tip">${gearTips.join("；")}</div>
+        `;
         weatherHtml = `
           <div class="weather-card">
-            <div class="weather-top">
-              <span style="font-weight:800; color:#0369a1;">☁️ 逐站抵達時刻天氣</span>
-              <div class="weather-tabs">${tabBtn("now", "現在出發")}${tabBtn("today15", "今15:00")}${tabBtn("tom09", "明09:00")}${tabBtn("tom15", "明15:00")}</div>
+            <div class="weather-title-row">
+              <span style="font-weight:800; font-size:13.5px; color:#0369a1;">☁️ 逐站抵達時刻天氣</span>
+              <button id="btnExpandWeather" class="btn" style="padding:3px 9px; font-size:11px;">⤢ 放大檢視</button>
             </div>
-            ${linesHtml}
-            <div class="weather-tip">${gearTips.join("；")}</div>
+            ${weatherBodyInner}
           </div>
         `;
       }
@@ -2540,6 +2798,18 @@
       document.getElementById("btnReverseOrder").addEventListener("click", () => { state.orderedStopNames.reverse(); buildPlannedRoute(true); });
       document.getElementById("btnOptimizeOrder").addEventListener("click", () => buildPlannedRoute(false));
       box.querySelectorAll(".w-tab").forEach((b) => b.addEventListener("click", () => { state.weatherSlot = b.dataset.wslot; renderPlanSummaryCard(); }));
+      const expBtn = document.getElementById("btnExpandWeather");
+      if (expBtn) {
+        expBtn.addEventListener("click", () => {
+          document.getElementById("weatherModalBackdrop").classList.add("open");
+        });
+      }
+      // 同步更新天氣放大彈窗內容（若已開啟時切換出發時段會即時刷新）
+      const modalBody = document.getElementById("weatherModalBody");
+      if (modalBody && weatherBodyInner) {
+        modalBody.innerHTML = `<div class="weather-card" style="padding:14px;">${weatherBodyInner}</div>`;
+        modalBody.querySelectorAll(".w-tab").forEach((b) => b.addEventListener("click", () => { state.weatherSlot = b.dataset.wslot; renderPlanSummaryCard(); }));
+      }
       document.getElementById("btnShuffleTrip").addEventListener("click", autoRecommendTrip);
       document.getElementById("btnShowRouteGas").addEventListener("click", highlightRouteGasStations);
       document.getElementById("btnShareLink").addEventListener("click", copyShareableLink);
@@ -2857,9 +3127,18 @@
     });
 
     document.getElementById("btnAutoRecommend").addEventListener("click", autoRecommendTrip);
-    document.getElementById("btnBuildRoute").addEventListener("click", () => buildPlannedRoute(true));
+    document.getElementById("btnBuildRoute").addEventListener("click", () => buildPlannedRoute(false));
     document.getElementById("btnClearPlan").addEventListener("click", clearFullPlan);
-    document.getElementById("chkRoundTrip").addEventListener("change", () => { if (state.plannedTrip) buildPlannedRoute(true); });
+    document.getElementById("chkRoundTrip").addEventListener("change", () => {
+      autoOptimizeSelectedOrder();
+      renderSelectedSpotPins();
+      renderNearbySpots();
+      if (state.plannedTrip) buildPlannedRoute(false);
+    });
+    document.getElementById("btnCloseWeatherModal").addEventListener("click", () => document.getElementById("weatherModalBackdrop").classList.remove("open"));
+    document.getElementById("weatherModalBackdrop").addEventListener("click", (e) => {
+      if (e.target.id === "weatherModalBackdrop") e.target.classList.remove("open");
+    });
     ["inputKmPerL", "inputFuelPrice"].forEach((id) => document.getElementById(id).addEventListener("input", () => { if (state.plannedTrip) renderPlanSummaryCard(); }));
 
     document.getElementById("btnToggleDock").addEventListener("click", () => {
