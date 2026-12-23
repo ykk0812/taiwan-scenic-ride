@@ -1888,9 +1888,9 @@
       return out;
     }
 
-    // 呼叫 Valhalla 機車專用路網（避開國道與收費道路），失敗時自動備援 OSRM
+    // 呼叫 Valhalla 機車專用路網（避開國道與收費道路），同時計算每一站累積抵達分鐘數，失敗時自動備援 OSRM
     async function fetchMotorcycleRouteGeometry(waypointsLonLat) {
-      const cacheKey = "vroute_" + waypointsLonLat.map((c) => `${c[0].toFixed(4)},${c[1].toFixed(4)}`).join(";");
+      const cacheKey = "vroute23_" + waypointsLonLat.map((c) => `${c[0].toFixed(4)},${c[1].toFixed(4)}`).join(";");
       const cached = cacheGet(cacheKey);
       if (cached) return cached;
 
@@ -1912,15 +1912,21 @@
         if (!legs.length) throw new Error("Valhalla 無回傳路段");
 
         let allCoords = [];
+        const legCumMins = [0];
+        let accMin = 0;
         legs.forEach((leg, idx) => {
           const decoded = decodePolyline6(leg.shape);
           if (idx > 0 && decoded.length > 1) allCoords = allCoords.concat(decoded.slice(1));
           else allCoords = allCoords.concat(decoded);
+          const legSec = leg.summary?.time || 0;
+          accMin += Math.max(1, Math.round((legSec / 60) * MOTO_TIME_CALIBRATION));
+          legCumMins.push(accMin);
         });
         const out = {
           coords: allCoords,
           totalKm: Number(data.trip.summary.length.toFixed(1)),
-          rideMinutes: Math.max(5, Math.round((data.trip.summary.time / 60) * MOTO_TIME_CALIBRATION)),
+          rideMinutes: Math.max(5, accMin),
+          legCumMins,
           engine: "Valhalla 機車避國道路網",
         };
         cacheSet(cacheKey, out);
@@ -1936,10 +1942,17 @@
       const osrmData = await osrmRes.json();
       if (osrmData.code !== "Ok" || !osrmData.routes?.length) throw new Error("無連通道路");
       const r = osrmData.routes[0];
+      const legCumMins = [0];
+      let accMin = 0;
+      (r.legs || []).forEach((leg) => {
+        accMin += Math.max(1, Math.round(((leg.duration || 0) / 60) * 1.1));
+        legCumMins.push(accMin);
+      });
       const out = {
         coords: r.geometry.coordinates,
         totalKm: Number((r.distance / 1000).toFixed(1)),
-        rideMinutes: Math.max(5, Math.round((r.duration / 60) * 1.2)),
+        rideMinutes: Math.max(5, accMin || Math.round((r.duration / 60) * 1.1)),
+        legCumMins,
         engine: "OSRM 備援路網（請留意避開國道）",
       };
       cacheSet(cacheKey, out);
@@ -2015,18 +2028,30 @@
           .filter((pk) => sampledSpatial.some((pt) => pointInGeoGeom(pt[0], pt[1], pk.geometry)))
           .map((pk) => pk.properties.name);
 
-        // 並行抓取：1) 即時高程剖面  2) 起點＋所有停靠站的 48 小時逐站天氣預報
+        // 並行抓取：1) 即時高程剖面  2) 起點＋各站依實際騎乘累積時間推算抵達當下天氣預報
         const elevSample = resampleLatLon(routeCoords, 52);
+        const legCumMins = routeRes.legCumMins || [0, ...orderedStops.map((_, i) => Math.round((rideMinutes * (i + 1)) / orderedStops.length))];
         const weatherTargets = [
-          { label: "起點", name: state.origin.name, lat: state.origin.lat, lon: state.origin.lon, elev: 0 },
+          { label: "起點", name: state.origin.name, lat: state.origin.lat, lon: state.origin.lon, elev: 0, offsetMin: 0 },
           ...orderedStops.map((f, i) => ({
             label: `第${i + 1}站`,
             name: f.properties.name,
             lat: f.geometry.coordinates[1],
             lon: f.geometry.coordinates[0],
             elev: f.properties.elevation_m,
+            offsetMin: legCumMins[i + 1] ?? rideMinutes,
           })),
         ];
+        if (isRoundTrip) {
+          weatherTargets.push({
+            label: "返程",
+            name: state.origin.name,
+            lat: state.origin.lat,
+            lon: state.origin.lon,
+            elev: 0,
+            offsetMin: legCumMins[orderedStops.length + 1] ?? rideMinutes,
+          });
+        }
 
         const [elevPoints, multiWeather] = await Promise.all([
           fetchLiveRouteElevation(elevSample, totalKm),
@@ -2154,16 +2179,16 @@
       }
     }
 
-    // 一次批次抓取起點與每一站停靠點的 48 小時逐時天氣預報（支援切換「現在／今午／明早／明午」）
+    // 一次批次抓取起點與每一站停靠點的 72 小時逐時氣象資料（供依各段實際騎乘時間動態推算抵達時刻天氣）
     async function fetchMultiStopWeather(targets) {
-      const cacheKey = "mw_" + targets.map((t) => `${t.lat.toFixed(2)},${t.lon.toFixed(2)}`).join("|");
+      const cacheKey = "mw23_" + targets.map((t) => `${t.lat.toFixed(2)},${t.lon.toFixed(2)},${t.offsetMin}`).join("|");
       const cached = cacheGet(cacheKey);
       if (cached) return cached;
 
       try {
         const lats = targets.map((t) => t.lat.toFixed(4)).join(",");
         const lons = targets.map((t) => t.lon.toFixed(4)).join(",");
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&forecast_days=2&timezone=Asia%2FTaipei`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&forecast_days=3&timezone=Asia%2FTaipei`;
         const res = await fetch(url);
         if (!res.ok) throw new Error("Weather HTTP error");
         const raw = await res.json();
@@ -2173,34 +2198,22 @@
           const item = arr[idx] || {};
           const cur = item.current || {};
           const h = item.hourly || {};
-          const times = h.time || [];
-
-          const pickSlot = (dayOffset, hourNum) => {
-            const targetIdx = dayOffset * 24 + hourNum;
-            const safeIdx = Math.min(Math.max(0, targetIdx), Math.max(0, times.length - 1));
-            return {
-              temp: Math.round(h.temperature_2m?.[safeIdx] ?? cur.temperature_2m ?? 0),
-              rain: Math.round(h.precipitation_probability?.[safeIdx] ?? 0),
-              wind: Math.round(h.wind_speed_10m?.[safeIdx] ?? cur.wind_speed_10m ?? 0),
-              desc: describeWmoWeather(h.weather_code?.[safeIdx] ?? cur.weather_code ?? 0),
-            };
-          };
-
-          const nowProbs = (h.precipitation_probability || []).slice(0, 4);
           return {
             label: t.label,
             name: t.name,
             elev: t.elev,
-            slots: {
-              now: {
-                temp: Math.round(cur.temperature_2m ?? 0),
-                rain: nowProbs.length ? Math.max(...nowProbs) : 0,
-                wind: Math.round(cur.wind_speed_10m ?? 0),
-                desc: describeWmoWeather(cur.weather_code ?? 0),
-              },
-              today15: pickSlot(0, 15),
-              tom09: pickSlot(1, 9),
-              tom15: pickSlot(1, 15),
+            offsetMin: t.offsetMin || 0,
+            current: {
+              temp: Math.round(cur.temperature_2m ?? 0),
+              wind: Math.round(cur.wind_speed_10m ?? 0),
+              code: cur.weather_code ?? 0,
+            },
+            hourly: {
+              time: h.time || [],
+              temp: h.temperature_2m || [],
+              rain: h.precipitation_probability || [],
+              wind: h.wind_speed_10m || [],
+              code: h.weather_code || [],
             },
           };
         });
@@ -2209,6 +2222,45 @@
       } catch {
         return null;
       }
+    }
+
+    // 依指定的出發基準時刻與累積騎乘分鐘數，從 Open-Meteo 逐時資料查出該站抵達當下的天氣預報
+    function lookupArrivalWeather(stopWeather, depDate, useLiveCurrentForOrigin) {
+      const arrDate = new Date(depDate.getTime() + (stopWeather.offsetMin || 0) * 60000);
+      const pad2 = (n) => String(n).padStart(2, "0");
+      const clockStr = `${pad2(arrDate.getHours())}:${pad2(arrDate.getMinutes())}`;
+
+      // 四捨五入到最接近的整點小時，對齊 Open-Meteo 台北時區 ISO 字串（YYYY-MM-DDTHH:00）
+      const rounded = new Date(arrDate.getTime() + 30 * 60000);
+      const isoHour = `${rounded.getFullYear()}-${pad2(rounded.getMonth() + 1)}-${pad2(rounded.getDate())}T${pad2(rounded.getHours())}:00`;
+
+      const times = stopWeather.hourly.time || [];
+      let idx = times.indexOf(isoHour);
+      if (idx < 0) {
+        // 若剛好跨日界或時區微差，改用距離今天 00:00 的總小時差定位
+        const baseDay = new Date();
+        baseDay.setHours(0, 0, 0, 0);
+        const diffH = Math.round((rounded.getTime() - baseDay.getTime()) / 3600000);
+        idx = Math.min(Math.max(0, diffH), Math.max(0, times.length - 1));
+      }
+
+      if (useLiveCurrentForOrigin && stopWeather.offsetMin === 0) {
+        return {
+          clockStr,
+          temp: stopWeather.current.temp,
+          rain: Math.round(stopWeather.hourly.rain[idx] ?? 0),
+          wind: stopWeather.current.wind,
+          desc: describeWmoWeather(stopWeather.current.code),
+        };
+      }
+
+      return {
+        clockStr,
+        temp: Math.round(stopWeather.hourly.temp[idx] ?? stopWeather.current.temp ?? 0),
+        rain: Math.round(stopWeather.hourly.rain[idx] ?? 0),
+        wind: Math.round(stopWeather.hourly.wind[idx] ?? stopWeather.current.wind ?? 0),
+        desc: describeWmoWeather(stopWeather.hourly.code[idx] ?? stopWeather.current.code ?? 0),
+      };
     }
 
     // 調整停靠站序（方向 -1=上移、+1=下移、remove=刪除）並立即依新順序重算機車路線
@@ -2257,36 +2309,44 @@
         (wpParams.length ? `&waypoints=${encodeURIComponent(wpParams.join("|"))}` : "") +
         `&travelmode=two-wheeler`;
 
-      // 渲染逐站多時段天氣卡
+      // 渲染「逐站抵達時刻動態天氣」卡：起點顯示出發時刻天氣，各站依實際累積騎乘時間推算抵達當下天氣！
       let weatherHtml = "";
       if (trip.multiWeather && trip.multiWeather.length > 0) {
         const slot = state.weatherSlot;
+        const depDate = new Date();
+        if (slot === "today15") { depDate.setHours(15, 0, 0, 0); }
+        else if (slot === "tom09") { depDate.setDate(depDate.getDate() + 1); depDate.setHours(9, 0, 0, 0); }
+        else if (slot === "tom15") { depDate.setDate(depDate.getDate() + 1); depDate.setHours(15, 0, 0, 0); }
+
         let maxRain = 0, minTemp = 99, maxWind = 0;
         const linesHtml = trip.multiWeather.map((w) => {
-          const s = w.slots[slot] || w.slots.now;
+          const s = lookupArrivalWeather(w, depDate, slot === "now");
           maxRain = Math.max(maxRain, s.rain);
           minTemp = Math.min(minTemp, s.temp);
           maxWind = Math.max(maxWind, s.wind);
-          const shortN = w.name.length > 9 ? w.name.slice(0, 9) + "…" : w.name;
+          const shortN = w.name.length > 7 ? w.name.slice(0, 7) + "…" : w.name;
+          const timeBadge = w.offsetMin === 0
+            ? `<span style="color:#7dd3fc; font-size:10.5px;">(${s.clockStr}出發)</span>`
+            : `<span style="color:#fde68a; font-size:10.5px;">(約${s.clockStr}抵)</span>`;
           return `<div class="weather-stop-line">
-            <span><b>${w.label}</b> ${shortN}</span>
+            <span><b>${w.label}</b> ${shortN} ${timeBadge}</span>
             <span>${s.desc} <b>${s.temp}°C</b>・雨${s.rain}%・風${s.wind}</span>
           </div>`;
         }).join("");
 
         const gearTips = [];
-        if (maxRain >= 40) gearTips.push("☔ 降雨機率偏高，務必攜帶兩件式雨衣與防霧片");
+        if (maxRain >= 40) gearTips.push("☔ 抵達時段降雨機率偏高，務必攜帶兩件式雨衣");
         if (minTemp <= 15 || trip.maxElev >= 1600) gearTips.push("🧥 山區低溫，建議防風外套與保暖手套");
-        if (maxWind >= 28) gearTips.push("💨 陣風較強，海線／橋樑騎乘留意側風");
-        if (gearTips.length === 0) gearTips.push("😎 各站天氣穩定，適合騎機車出發看風景！");
+        if (maxWind >= 28) gearTips.push("💨 抵達時陣風較強，留意側風");
+        if (gearTips.length === 0) gearTips.push("😎 沿途各站抵達時段天氣穩定，適合騎車看風景！");
 
         const tabBtn = (id, txt) => `<button class="w-tab ${slot === id ? "active" : ""}" data-wslot="${id}">${txt}</button>`;
         weatherHtml = `
           <div class="weather-box">
             <div class="weather-top">
-              <span style="font-weight:700; color:#7dd3fc;">☁️ 逐站天氣預報</span>
+              <span style="font-weight:700; color:#7dd3fc;">☁️ 逐站抵達時刻天氣</span>
               <div class="weather-tabs">
-                ${tabBtn("now", "現在")}${tabBtn("today15", "今午15")}${tabBtn("tom09", "明早09")}${tabBtn("tom15", "明午15")}
+                ${tabBtn("now", "現在出發")}${tabBtn("today15", "今15:00")}${tabBtn("tom09", "明09:00")}${tabBtn("tom15", "明15:00")}
               </div>
             </div>
             ${linesHtml}
