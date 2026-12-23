@@ -1373,7 +1373,7 @@
         marker.bindPopup(
           `<div class="popup-card">
             <h4>📸 ${p.name}</h4>
-            <div class="popup-meta">${p.category}｜海拔約 ${p.elevation_m} m｜建議停留 ${p.stay_min} 分</div>
+            <div class="popup-meta">${p.category}｜海拔約 ${p.elevation_m} m</div>
             <div class="popup-desc">${p.tip}<br><span style="color:#a3bdb5;font-size:10.8px;">${extraLine}</span></div>
             <div class="popup-actions">
               <button class="popup-btn" onclick="window.toggleSpotFromPopup('${safeName}')">＋ 加入／移除行程</button>
@@ -1754,7 +1754,6 @@
             <div class="nearby-meta">
               <span>🏷 ${p.category}</span>
               <span>⛰ ${p.elevation_m} m</span>
-              <span>⏱ 停 ${p.stay_min} 分</span>
             </div>
             <div class="nearby-tip">${p.tip}</div>
           </div>
@@ -1996,7 +1995,7 @@
             icon: L.divIcon({ className: "", html: `<div class="stop-num-icon">${idx + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
             zIndexOffset: 900,
           })
-            .bindPopup(`<div class="popup-card"><h4>第 ${idx + 1} 站｜${p.name}</h4><div class="popup-meta">${p.category}｜海拔 ${p.elevation_m} m｜停 ${p.stay_min} 分</div><div class="popup-desc">${p.tip}</div><div class="popup-actions"><a class="popup-btn secondary" href="${photoUrl}" target="_blank" rel="noopener noreferrer">📷 實景照片</a><a class="popup-btn secondary" href="${streetViewUrl}" target="_blank" rel="noopener noreferrer">🚶 街景</a></div></div>`)
+            .bindPopup(`<div class="popup-card"><h4>第 ${idx + 1} 站｜${p.name}</h4><div class="popup-meta">${p.category}｜海拔 ${p.elevation_m} m</div><div class="popup-desc">${p.tip}</div><div class="popup-actions"><a class="popup-btn secondary" href="${photoUrl}" target="_blank" rel="noopener noreferrer">📷 實景照片</a><a class="popup-btn secondary" href="${streetViewUrl}" target="_blank" rel="noopener noreferrer">🚶 街景</a></div></div>`)
             .addTo(plannerLayerGroup);
           plannedStopMarkers.push(m);
         });
@@ -2015,8 +2014,6 @@
         const passedParks = state.parks
           .filter((pk) => sampledSpatial.some((pt) => pointInGeoGeom(pt[0], pt[1], pk.geometry)))
           .map((pk) => pk.properties.name);
-
-        const stayMinutes = orderedStops.reduce((acc, f) => acc + (f.properties.stay_min || 30), 0);
 
         // 並行抓取：1) 即時高程剖面  2) 起點＋所有停靠站的 48 小時逐站天氣預報
         const elevSample = resampleLatLon(routeCoords, 52);
@@ -2066,7 +2063,6 @@
           routeCoords,
           totalKm,
           rideMinutes,
-          stayMinutes,
           maxElev,
           ascent,
           descent,
@@ -2335,9 +2331,9 @@
               <div class="mini-kpi-val">${trip.totalKm} km</div>
             </div>
             <div class="mini-kpi">
-              <div class="mini-kpi-label">預估純騎乘時間</div>
+              <div class="mini-kpi-label">預估機車騎乘時間</div>
               <div class="mini-kpi-val" style="color:#5eead4;">${formatDuration(trip.rideMinutes)}</div>
-              <div style="font-size:9.8px; color:#a3bdb5;">含停留 ${trip.stayMinutes} 分共 ${formatDuration(trip.rideMinutes + trip.stayMinutes)}</div>
+              <div style="font-size:9.5px; color:#a3bdb5;">開源路網估算・即時路況見導航</div>
             </div>
             <div class="mini-kpi">
               <div class="mini-kpi-label">預估油耗與油錢</div>
@@ -2503,7 +2499,7 @@
       document.getElementById("statPeak").textContent = `${trip.maxElev} m`;
       document.getElementById("statUp").textContent = `+${trip.ascent} m`;
       document.getElementById("statDown").textContent = `-${trip.descent} m`;
-      document.getElementById("profileSeasonHint").textContent = `${trip.engine}｜騎乘 ${formatDuration(trip.rideMinutes)} ＋ 停留 ${formatDuration(trip.stayMinutes)}`;
+      document.getElementById("profileSeasonHint").textContent = `${trip.engine}｜純騎乘時間 ${formatDuration(trip.rideMinutes)}（不含即時塞車）`;
 
       const parkBadge = document.getElementById("profileParkBadge");
       if (trip.passedParks.length > 0) {
