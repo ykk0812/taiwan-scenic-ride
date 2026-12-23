@@ -557,6 +557,48 @@
     .straight-dist { color: var(--ink-muted); font-size: 10.8px; }
     .spot-meta { margin-top: 4px; font-size: 11px; color: var(--ink-sub); display: flex; flex-wrap: wrap; gap: 8px; }
     .spot-tip { margin-top: 4px; font-size: 11.3px; color: var(--ink-sub); line-height: 1.42; }
+    .spot-card-actions {
+      margin-top: 7px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .spot-mini-btn {
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--navy);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: inherit;
+      transition: all 0.14s;
+    }
+    .spot-mini-btn:hover { background: #e8f1f8; border-color: var(--navy-mid); color: var(--navy); }
+
+    .dirty-route-notice {
+      display: none;
+      padding: 6.5px 9px;
+      border-radius: 9px;
+      background: #fffbeb;
+      border: 1px solid #fbbf24;
+      color: #92400e;
+      font-size: 11.3px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .dirty-route-notice.visible { display: block; }
+    @keyframes btnPulseRing {
+      0%   { box-shadow: 0 0 0 0 rgba(232, 93, 63, 0.55); }
+      70%  { box-shadow: 0 0 0 8px rgba(232, 93, 63, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(232, 93, 63, 0); }
+    }
+    .btn.needs-recalc { animation: btnPulseRing 1.5s infinite; }
 
     /* =========================================================================
        行程分頁：KPI 儀表、時間軸停靠排序、逐站抵達時刻天氣卡
@@ -1193,10 +1235,13 @@
             placeholder="輸入出發起點（如：台北車站、逢甲）"
             autocomplete="off"
           />
-          <button id="btnSearchOrigin" class="btn navy" style="padding:5px 10px; font-size:12px;">定位</button>
-          <button id="btnUseGps" class="btn icon-only" title="使用目前 GPS 位置">📍</button>
-          <button id="btnPickOnMap" class="btn icon-only" title="直接點地圖設起點">🗺</button>
+          <button id="btnSearchOrigin" class="btn navy" style="padding:5px 11px; font-size:12px;">定位</button>
         </div>
+      </div>
+
+      <div class="setup-row">
+        <button id="btnUseGps" class="btn" style="flex:1; padding:5.5px 8px; font-size:12px;">📍 我的位置</button>
+        <button id="btnPickOnMap" class="btn" style="flex:1; padding:5.5px 8px; font-size:12px;">🗺 點地圖設起點</button>
       </div>
 
       <div class="quick-cities">
@@ -1290,6 +1335,9 @@
 
     <!-- 右側面板底部操作列 -->
     <div class="dock-footer">
+      <div id="routeDirtyNotice" class="dirty-route-notice">
+        ⚠️ 勾選景點已變更（地圖虛線為舊路線），請按下方按鈕重新計算！
+      </div>
       <div class="fuel-bar">
         <label title="最後返回出發起點（環狀路線）">
           <input id="chkRoundTrip" type="checkbox" style="accent-color:var(--coral);" />
@@ -1680,8 +1728,11 @@
       ).addTo(parksLayerGroup);
     }
 
+    const spotMarkerMap = new Map();
+
     function renderSpotsLayer() {
       spotsLayerGroup.clearLayers();
+      spotMarkerMap.clear();
       state.spots.forEach((feat) => {
         const p = feat.properties;
         const [lon, lat] = feat.geometry.coordinates;
@@ -1705,8 +1756,24 @@
           </div>`
         );
         marker.bindTooltip(`${p.name}（${p.category}・${p.elevation_m}m）`, { direction: "top", offset: [0, -6] });
+        spotMarkerMap.set(p.name, marker);
         spotsLayerGroup.addLayer(marker);
       });
+    }
+
+    // 預覽景點位置與簡介彈窗（不勾選加入行程，讓新手先看地圖再決定）
+    function previewSpotOnMap(feature) {
+      const p = feature.properties;
+      const [lon, lat] = feature.geometry.coordinates;
+      const marker = spotMarkerMap.get(p.name);
+      if (marker && typeof spotsLayerGroup.zoomToShowLayer === "function" && map.hasLayer(spotsLayerGroup)) {
+        spotsLayerGroup.zoomToShowLayer(marker, () => {
+          marker.openPopup();
+        });
+      } else {
+        map.flyTo([lat, lon], Math.max(map.getZoom(), 14), { duration: 0.65 });
+        if (marker) setTimeout(() => marker.openPopup(), 700);
+      }
     }
 
     function renderGasLayer() {
@@ -1804,13 +1871,14 @@
     function renderSelectedSpotPins(justAddedFeature = null) {
       selectedPreviewMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
       selectedPreviewMarkers = [];
-      if (plannedStopMarkers.length > 0 && !justAddedFeature) return;
+      const dirty = isRouteDirty();
+      if (plannedStopMarkers.length > 0 && !justAddedFeature && !dirty) return;
 
       const selectedFeatures = state.orderedStopNames
         .map((name) => state.spots.find((f) => f.properties.name === name))
         .filter(Boolean);
 
-      if (justAddedFeature && plannedStopMarkers.length > 0) {
+      if ((justAddedFeature || dirty) && plannedStopMarkers.length > 0) {
         plannedStopMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
         plannedStopMarkers = [];
       }
@@ -2044,7 +2112,7 @@
       state.isPickingOrigin = active;
       const btn = document.getElementById("btnPickOnMap");
       btn.classList.toggle("active-pick", active);
-      btn.textContent = active ? "✕" : "🗺";
+      btn.textContent = active ? "✕ 取消點地圖" : "🗺 點地圖設起點";
       document.getElementById("pickBanner").style.display = active ? "block" : "none";
       document.getElementById("map").classList.toggle("picking-origin", active);
     }
@@ -2167,6 +2235,10 @@
         }
         const orderTag = checked ? `<span class="order-pill">第 ${orderIdx + 1} 站</span>` : "";
 
+        const [slon, slat] = feature.geometry.coordinates;
+        const photoUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + " 台灣")}`;
+        const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${slat.toFixed(5)},${slon.toFixed(5)}`;
+
         const card = document.createElement("div");
         card.className = `spot-card ${checked ? "selected" : ""}`;
         card.style.setProperty("--cat-color", catColor);
@@ -2181,6 +2253,11 @@
               <span>⛰ ${p.elevation_m} m</span>
             </div>
             <div class="spot-tip">${p.tip}</div>
+            <div class="spot-card-actions">
+              <button type="button" class="spot-mini-btn preview-map-btn">🗺 看地圖位置</button>
+              <a class="spot-mini-btn" href="${photoUrl}" target="_blank" rel="noopener noreferrer">📷 實景照片</a>
+              <a class="spot-mini-btn" href="${streetViewUrl}" target="_blank" rel="noopener noreferrer">🚶 街景</a>
+            </div>
           </div>
         `;
 
@@ -2204,17 +2281,55 @@
           updateBuildButton();
         };
 
-        card.addEventListener("click", (ev) => { if (ev.target.tagName !== "INPUT") toggleSelection(); });
+        card.querySelector(".preview-map-btn").addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          previewSpotOnMap(feature);
+        });
+        card.querySelectorAll(".spot-card-actions a").forEach((a) => a.addEventListener("click", (ev) => ev.stopPropagation()));
+        card.addEventListener("click", (ev) => {
+          if (ev.target.tagName !== "INPUT" && !ev.target.closest(".spot-card-actions")) toggleSelection();
+        });
         card.querySelector("input").addEventListener("change", toggleSelection);
         listEl.appendChild(card);
       });
     }
 
+    // 判斷目前勾選站點是否已與畫面上已規劃的舊路線不一致
+    function isRouteDirty() {
+      if (!state.plannedTrip) return false;
+      const plannedNames = state.plannedTrip.orderedStops.map((f) => f.properties.name);
+      if (plannedNames.length !== state.orderedStopNames.length) return true;
+      for (let i = 0; i < plannedNames.length; i++) {
+        if (plannedNames[i] !== state.orderedStopNames[i]) return true;
+      }
+      const roundTripNow = document.getElementById("chkRoundTrip").checked;
+      return roundTripNow !== state.plannedTrip.isRoundTrip;
+    }
+
     function updateBuildButton() {
       const btn = document.getElementById("btnBuildRoute");
+      const notice = document.getElementById("routeDirtyNotice");
       const count = state.orderedStopNames.length;
+      const dirty = isRouteDirty();
+
+      // 若已規劃過路線但使用者又加減景點，將舊路線轉為半透明虛線並跳出明顯重新計算提示
+      if (plannedRouteLine && plannedRouteCasing) {
+        if (dirty) {
+          plannedRouteLine.setStyle({ opacity: 0.42, dashArray: "10 10" });
+          plannedRouteCasing.setStyle({ opacity: 0.42, dashArray: "10 10" });
+        } else {
+          plannedRouteLine.setStyle({ opacity: 0.98, dashArray: null });
+          plannedRouteCasing.setStyle({ opacity: 0.92, dashArray: null });
+        }
+      }
+
+      if (notice) notice.classList.toggle("visible", dirty && count > 0);
+      btn.classList.toggle("needs-recalc", dirty && count > 0 && Boolean(state.origin));
+
       if (!state.origin && count > 0) {
         btn.textContent = `📍 請先設定起點（已選 ${count} 站）`;
+      } else if (dirty && count > 0) {
+        btn.textContent = `🔄 重新計算機車路線（已變更為 ${count} 站）`;
       } else {
         btn.textContent = `🏍 規劃機車路線（已選 ${count} 站）`;
       }
