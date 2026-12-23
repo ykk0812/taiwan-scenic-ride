@@ -1037,7 +1037,7 @@
           <div class="legend-row"><span class="legend-line" style="background:#f97316; height:4.5px;"></span>機車避國道規劃路線</div>
           <div class="legend-row"><span class="legend-line" style="background:#38bdf8;"></span>經典景觀公路（8 條）</div>
           <div class="legend-row"><span class="legend-dot" style="background:linear-gradient(135deg,#0ea5e9,#a855f7,#f59e0b);"></span>全台賞景點（108 處）</div>
-          <div class="legend-row"><span class="legend-dot" style="background:#facc15;"></span>加油站叢集（624 座）</div>
+          <div class="legend-row"><span class="legend-dot" style="background:#facc15;"></span>加油站叢集（2,152 座）</div>
           <div class="legend-row"><span class="legend-line" style="background:rgba(34,197,94,0.8); border-bottom:1px dashed #86efac;"></span>國家公園範圍（6 座）</div>
         </div>
 
@@ -1232,7 +1232,7 @@
         "🏍 機車規劃路線與參考環域": plannerLayerGroup,
         "🛣 經典景觀公路（8 條）": routesLayerGroup,
         "📸 全台精選賞景點（108 處）": spotsLayerGroup,
-        "⛽ 全台加油站叢集（624 座）": gasLayerGroup,
+        "⛽ 全台加油站叢集（2,152 座）": gasLayerGroup,
         "🏞 國家公園範圍（6 座）": parksLayerGroup,
       },
       { collapsed: isNarrowScreen(), position: "topright" }
@@ -2150,17 +2150,33 @@
           plannedStopMarkers.push(m);
         });
 
-        // 空間分析 1：規劃路線 2 km 內加油站緩衝篩選
-        const sampledSpatial = resampleLatLon(routeCoords, 70);
-        const routeGasStations = state.gasStations.filter((g) => {
+        // 空間分析 1：對規劃路線執行高密度（最多 220 點）沿線加油站緩衝篩選（優先 1 km 內順路站，山區偏少時自動放寬至 2 km）
+        const sampledGas = resampleLatLon(routeCoords, 220);
+        const calcMinDistToRouteM = (glon, glat) => {
+          let bestKm = Infinity;
+          for (let i = 0; i < sampledGas.length; i++) {
+            const pt = sampledGas[i];
+            if (Math.abs(pt[0] - glon) > 0.024 || Math.abs(pt[1] - glat) > 0.024) continue;
+            const d = haversineKm(glat, glon, pt[1], pt[0]);
+            if (d < bestKm) bestKm = d;
+          }
+          return bestKm;
+        };
+
+        const near1km = [];
+        const near2km = [];
+        state.gasStations.forEach((g) => {
           const [glon, glat] = g.geometry.coordinates;
-          return sampledSpatial.some((pt) => {
-            if (Math.abs(pt[0] - glon) > 0.025 || Math.abs(pt[1] - glat) > 0.025) return false;
-            return haversineKm(glat, glon, pt[1], pt[0]) <= 2.0;
-          });
+          const dKm = calcMinDistToRouteM(glon, glat);
+          if (dKm <= 1.0) near1km.push({ feature: g, distM: Math.round(dKm * 1000) });
+          if (dKm <= 2.0) near2km.push({ feature: g, distM: Math.round(dKm * 1000) });
         });
+        const useWideGas = near1km.length < 5;
+        const routeGasStations = (useWideGas ? near2km : near1km).sort((a, b) => a.distM - b.distM);
+        const routeGasBufferLabel = useWideGas ? "2 公里" : "1 公里";
 
         // 空間分析 2：國家公園多邊形交集判斷
+        const sampledSpatial = resampleLatLon(routeCoords, 70);
         const passedParks = state.parks
           .filter((pk) => sampledSpatial.some((pt) => pointInGeoGeom(pt[0], pt[1], pk.geometry)))
           .map((pk) => pk.properties.name);
@@ -2229,6 +2245,7 @@
           ascent,
           descent,
           routeGasStations,
+          routeGasBufferLabel,
           passedParks,
           multiWeather,
           elevPoints,
@@ -2635,25 +2652,44 @@
       }
     }
 
+    // 切換在地圖上顯示或隱藏本趟路線沿途加油站（含距離路線公尺數與站名品牌）
     function highlightRouteGasStations() {
       const trip = state.plannedTrip;
       if (!trip) return;
-      nearbyGasHighlightMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
-      nearbyGasHighlightMarkers = [];
+      const btn = document.getElementById("btnShowRouteGas");
+
+      // 若已顯示則再點一下可切換隱藏
+      if (nearbyGasHighlightMarkers.length > 0) {
+        nearbyGasHighlightMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
+        nearbyGasHighlightMarkers = [];
+        if (btn) btn.classList.remove("accent");
+        showToast("已隱藏本趟沿途加油站標記", false, 2000);
+        return;
+      }
+
       if (trip.routeGasStations.length === 0) {
         showToast("這段路線 2 公里內暫無標註加油站，出發前請先把油加滿！", true, 3600);
         return;
       }
-      trip.routeGasStations.forEach((g) => {
+      trip.routeGasStations.forEach(({ feature: g, distM }) => {
         const [lon, lat] = g.geometry.coordinates;
+        const p = g.properties;
         const m = L.circleMarker([lat, lon], {
           radius: 6.5, color: "#111", weight: 2, fillColor: "#facc15", fillOpacity: 1,
         })
-          .bindPopup(`<div class="popup-card"><h4>⛽ ${g.properties.name}</h4><div class="popup-meta">本趟路線 2 km 內補給加油站</div></div>`)
+          .bindPopup(
+            `<div class="popup-card">
+              <h4>⛽ ${p.name}</h4>
+              <div class="popup-meta">距本趟路線約 ${distM} 公尺${p.brand ? `｜${p.brand}` : ""}</div>
+              ${p.opening_hours ? `<div class="popup-desc">營業時間：${p.opening_hours}</div>` : ""}
+            </div>`
+          )
+          .bindTooltip(`⛽ ${p.name}（${distM}m）`, { direction: "top", offset: [0, -5] })
           .addTo(plannerLayerGroup);
         nearbyGasHighlightMarkers.push(m);
       });
-      showToast(`⛽ 已在地圖亮出本趟沿途 ${trip.routeGasStations.length} 座 2 公里內加油站！`, false, 3000);
+      if (btn) btn.classList.add("accent");
+      showToast(`⛽ 已在地圖標出本趟沿途 ${trip.routeGasBufferLabel} 內 ${trip.routeGasStations.length} 座真實加油站！`, false, 3200);
     }
 
     function exportPlannedTripGpx() {
