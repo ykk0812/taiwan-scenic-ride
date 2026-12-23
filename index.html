@@ -638,6 +638,57 @@
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
     }
 
+    /* 類似 Google Maps 經典紅色水滴地標圖示＋白邊紅字名稱標籤（勾選景點時立刻跳出） */
+    @keyframes pinPop {
+      0%   { transform: translateY(-14px) scale(0.5); opacity: 0; }
+      65%  { transform: translateY(2px) scale(1.12); opacity: 1; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .gmap-pin-wrap {
+      position: relative;
+      width: 34px;
+      height: 44px;
+      animation: pinPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .gmap-pin-svg {
+      width: 34px;
+      height: 44px;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+      display: block;
+    }
+
+    .gmap-pin-num {
+      position: absolute;
+      top: 6px;
+      left: 0;
+      width: 34px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 900;
+      color: #b91c1c;
+      pointer-events: none;
+    }
+
+    .gmap-pin-label {
+      position: absolute;
+      top: 6px;
+      left: 36px;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 800;
+      color: #dc2626;
+      letter-spacing: 0.2px;
+      text-shadow:
+        -1.5px -1.5px 0 #ffffff,
+         1.5px -1.5px 0 #ffffff,
+        -1.5px  1.5px 0 #ffffff,
+         1.5px  1.5px 0 #ffffff,
+         0      2px   4px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+
     .stop-num-icon {
       width: 26px;
       height: 26px;
@@ -1412,7 +1463,87 @@
     let bufferCircle = null;
     let plannedRouteLine = null;
     let plannedStopMarkers = [];
+    let selectedPreviewMarkers = []; // 勾選景點時即時跳出的 Google Maps 風格紅色水滴地標
     let nearbyGasHighlightMarkers = [];
+
+    // 產生類似 Google Maps 的紅色水滴地標＋白邊紅字名稱標籤（勾選景點或規劃路線共用）
+    function createRedPinIcon(orderNum, spotName) {
+      const shortLabel = spotName.replace(/（.*?）/g, "");
+      return L.divIcon({
+        className: "",
+        html: `
+          <div class="gmap-pin-wrap">
+            <svg class="gmap-pin-svg" viewBox="0 0 34 44" xmlns="http://www.w3.org/2000/svg">
+              <path d="M17 1.5C8.5 1.5 1.8 8.2 1.8 16.6C1.8 27.6 17 42.5 17 42.5C17 42.5 32.2 27.6 32.2 16.6C32.2 8.2 25.5 1.5 17 1.5Z" fill="#EA4335" stroke="#991B1B" stroke-width="2"/>
+              <circle cx="17" cy="16" r="8.2" fill="#FFFFFF"/>
+            </svg>
+            <div class="gmap-pin-num">${orderNum}</div>
+            <div class="gmap-pin-label">${shortLabel}</div>
+          </div>
+        `,
+        iconSize: [34, 44],
+        iconAnchor: [17, 43],
+        popupAnchor: [0, -38],
+      });
+    }
+
+    // 勾選／取消勾選景點時，即時在右側地圖跳出或移除紅色水滴地標並自動帶入視野
+    function renderSelectedSpotPins(justAddedFeature = null) {
+      selectedPreviewMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
+      selectedPreviewMarkers = [];
+
+      // 若已畫出完整規劃路線，由 plannedStopMarkers 負責顯示（避免重複疊加）
+      if (plannedStopMarkers.length > 0 && !justAddedFeature) return;
+
+      const selectedFeatures = state.orderedStopNames
+        .map((name) => state.spots.find((f) => f.properties.name === name))
+        .filter(Boolean);
+
+      // 若使用者在既有路線下又手動勾選新景點，先清掉舊的 plannedStopMarkers 改以預覽紅針同步顯示最新勾選
+      if (justAddedFeature && plannedStopMarkers.length > 0) {
+        plannedStopMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
+        plannedStopMarkers = [];
+      }
+
+      selectedFeatures.forEach((f, idx) => {
+        const [lon, lat] = f.geometry.coordinates;
+        const p = f.properties;
+        const safeName = p.name.replace(/'/g, "\\'");
+        const photoUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + " 台灣")}`;
+        const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(5)},${lon.toFixed(5)}`;
+
+        const m = L.marker([lat, lon], {
+          icon: createRedPinIcon(idx + 1, p.name),
+          zIndexOffset: 950 + idx,
+        })
+          .bindPopup(
+            `<div class="popup-card">
+              <h4>📍 第 ${idx + 1} 站｜${p.name}</h4>
+              <div class="popup-meta">${p.category}｜海拔約 ${p.elevation_m} m</div>
+              <div class="popup-desc">${p.tip}</div>
+              <div class="popup-actions">
+                <a class="popup-btn secondary" href="${photoUrl}" target="_blank" rel="noopener noreferrer">📷 實景照片</a>
+                <a class="popup-btn secondary" href="${streetViewUrl}" target="_blank" rel="noopener noreferrer">🚶 街景</a>
+                <button class="popup-btn" onclick="window.toggleSpotFromPopup('${safeName}')">✕ 取消勾選</button>
+              </div>
+            </div>`
+          )
+          .addTo(plannerLayerGroup);
+        selectedPreviewMarkers.push(m);
+      });
+
+      // 當剛勾選某個景點時，若該點不在目前地圖可視範圍內（或視角偏遠），自動平滑平移／縮放讓它跳進畫面！
+      if (justAddedFeature) {
+        const [lon, lat] = justAddedFeature.geometry.coordinates;
+        const targetLatLng = L.latLng(lat, lon);
+        if (!map.getBounds().pad(-0.12).contains(targetLatLng)) {
+          const pts = [[lat, lon]];
+          if (state.origin) pts.push([state.origin.lat, state.origin.lon]);
+          selectedFeatures.forEach((sf) => pts.push([sf.geometry.coordinates[1], sf.geometry.coordinates[0]]));
+          map.fitBounds(L.latLngBounds(pts), { padding: [55, 55], maxZoom: 13 });
+        }
+      }
+    }
 
     // 依北、中、南、東分組填充「目的地縣市」下拉選單並標註收錄景點數
     function populateCountyDropdown() {
@@ -1458,6 +1589,7 @@
 
     window.toggleSpotFromPopup = function (spotName) {
       const idx = state.orderedStopNames.indexOf(spotName);
+      let addedFeat = null;
       if (idx >= 0) {
         state.orderedStopNames.splice(idx, 1);
         showToast(`已從行程移出：${spotName}`, false, 2200);
@@ -1467,8 +1599,10 @@
           return;
         }
         state.orderedStopNames.push(spotName);
+        addedFeat = state.spots.find((f) => f.properties.name === spotName) || null;
         showToast(`✅ 已加入第 ${state.orderedStopNames.length} 站：${spotName}`, false, 2400);
       }
+      renderSelectedSpotPins(addedFeat);
       updateBuildButton();
       renderNearbySpots();
     };
@@ -1761,6 +1895,7 @@
 
         const toggleSelection = () => {
           const curIdx = state.orderedStopNames.indexOf(p.name);
+          let justAdded = null;
           if (curIdx >= 0) {
             state.orderedStopNames.splice(curIdx, 1);
           } else {
@@ -1769,7 +1904,9 @@
               return;
             }
             state.orderedStopNames.push(p.name);
+            justAdded = feature;
           }
+          renderSelectedSpotPins(justAdded);
           renderNearbySpots();
           updateBuildButton();
         };
@@ -2005,10 +2142,10 @@
           const photoUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + " 台灣")}`;
           const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(5)},${lon.toFixed(5)}`;
           const m = L.marker([lat, lon], {
-            icon: L.divIcon({ className: "", html: `<div class="stop-num-icon">${idx + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
-            zIndexOffset: 900,
+            icon: createRedPinIcon(idx + 1, p.name),
+            zIndexOffset: 950 + idx,
           })
-            .bindPopup(`<div class="popup-card"><h4>第 ${idx + 1} 站｜${p.name}</h4><div class="popup-meta">${p.category}｜海拔 ${p.elevation_m} m</div><div class="popup-desc">${p.tip}</div><div class="popup-actions"><a class="popup-btn secondary" href="${photoUrl}" target="_blank" rel="noopener noreferrer">📷 實景照片</a><a class="popup-btn secondary" href="${streetViewUrl}" target="_blank" rel="noopener noreferrer">🚶 街景</a></div></div>`)
+            .bindPopup(`<div class="popup-card"><h4>📍 第 ${idx + 1} 站｜${p.name}</h4><div class="popup-meta">${p.category}｜海拔 ${p.elevation_m} m</div><div class="popup-desc">${p.tip}</div><div class="popup-actions"><a class="popup-btn secondary" href="${photoUrl}" target="_blank" rel="noopener noreferrer">📷 實景照片</a><a class="popup-btn secondary" href="${streetViewUrl}" target="_blank" rel="noopener noreferrer">🚶 街景</a></div></div>`)
             .addTo(plannerLayerGroup);
           plannedStopMarkers.push(m);
         });
@@ -2582,6 +2719,8 @@
       if (plannedRouteLine) { plannerLayerGroup.removeLayer(plannedRouteLine); plannedRouteLine = null; }
       plannedStopMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
       plannedStopMarkers = [];
+      selectedPreviewMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
+      selectedPreviewMarkers = [];
       nearbyGasHighlightMarkers.forEach((m) => plannerLayerGroup.removeLayer(m));
       nearbyGasHighlightMarkers = [];
     }
@@ -2591,10 +2730,13 @@
       state.orderedStopNames = [];
       state.plannedTrip = null;
       document.getElementById("planResultBox").style.display = "none";
+      document.getElementById("profileDrawer").classList.add("hidden");
+      document.getElementById("btnToggleProfile").classList.remove("active");
       setSetupCollapsed(false);
       routeLeafletMap.forEach(({ layer, baseColor }) => layer.setStyle({ color: baseColor, weight: 4, opacity: 0.78 }));
       renderNearbySpots();
       updateBuildButton();
+      setTimeout(() => map.invalidateSize(), 260);
     }
 
     // -------------------------------------------------------------------------
