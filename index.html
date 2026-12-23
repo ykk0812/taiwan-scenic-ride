@@ -849,7 +849,7 @@
           </div>
 
           <div class="quick-cities">
-            <span>快速體驗：</span>
+            <span>快速起點：</span>
             <button class="city-pill" data-city="台北車站" data-lat="25.0478" data-lon="121.5170">台北</button>
             <button class="city-pill" data-city="台中火車站" data-lat="24.1373" data-lon="120.6869">台中</button>
             <button class="city-pill" data-city="台南火車站" data-lat="22.9971" data-lon="120.2129">台南</button>
@@ -857,10 +857,21 @@
             <button class="city-pill" data-city="花蓮火車站" data-lat="23.9933" data-lon="121.6015">花蓮</button>
           </div>
 
-          <!-- 實際騎乘距離上限滑桿（同時繪製直線參考環域） -->
+          <!-- 目的地縣市指定（如：從台北出發 → 想騎去宜蘭縣玩！） -->
           <div class="slider-row">
             <div class="slider-head">
-              <span>② 實際機車騎乘距離上限</span>
+              <span>② 想去哪個縣市／地區？（選填）</span>
+              <span id="targetCountyBadge" class="radius-badge" style="display:none;">指定縣市模式</span>
+            </div>
+            <select id="targetCountySelect" class="search-input" style="padding:6.5px 10px; cursor:pointer;">
+              <option value="">不限縣市（依下方實際騎乘距離探索周邊）</option>
+            </select>
+          </div>
+
+          <!-- 實際騎乘距離上限滑桿（指定目的地縣市時自動放寬） -->
+          <div id="radiusSliderWrap" class="slider-row">
+            <div class="slider-head">
+              <span>③ 實際機車騎乘距離上限</span>
               <span id="radiusValueBadge" class="radius-badge">60 km 內</span>
             </div>
             <input id="radiusSlider" type="range" min="15" max="150" step="5" value="60" />
@@ -1051,8 +1062,9 @@
       currentProfile: null,
       hoverIdx: -1,
 
-      // 2.1 純機車出發規劃狀態
+      // 2.2 純機車出發規劃＋目的地縣市探索＋不重複推薦狀態
       origin: null,                  // { name, lat, lon }
+      targetCounty: "",              // 空字串=不限縣市（依距離）；否則為指定目的地縣市（如「宜蘭縣」）
       radiusKm: 60,                  // 實際騎乘距離上限（km）
       plannerCat: "全部",
       isPickingOrigin: false,
@@ -1061,7 +1073,12 @@
       isMatrixLoading: false,
       plannedTrip: null,             // 完整規劃行程資料
       weatherSlot: "now",            // "now" | "today15" | "tom09" | "tom15"
+      recommendUseCount: new Map(),  // 記錄各景點已被推薦次數，讓「換一批」每次都推薦新組合
+      lastRecommendKey: "",          // 上一次推薦的組合鍵值，避免連兩次重複
     };
+
+    // 台灣實測機車時間校正係數（Valhalla 預設山路／市區偏保守，乘以 0.86 更貼近 Google Maps 台灣機車時間）
+    const MOTO_TIME_CALIBRATION = 0.86;
 
     // -------------------------------------------------------------------------
     // 1. 前端 sessionStorage 快取工具（防 API 尖峰限流，重複操作零延遲）
@@ -1289,6 +1306,7 @@
         renderRoutesLayer();
         renderSpotsLayer();
         renderGasLayer();
+        populateCountyDropdown();
         renderClassicRoutesList();
 
         // 若網址含有 #plan= 分享參數，自動還原該趟約騎行程
@@ -1396,6 +1414,36 @@
     let plannedStopMarkers = [];
     let nearbyGasHighlightMarkers = [];
 
+    // 依北、中、南、東分組填充「目的地縣市」下拉選單並標註收錄景點數
+    function populateCountyDropdown() {
+      const sel = document.getElementById("targetCountySelect");
+      const groups = [
+        { label: "北部地區", counties: ["台北市", "新北市", "基隆市", "桃園市", "新竹市", "新竹縣", "宜蘭縣"] },
+        { label: "中部地區", counties: ["苗栗縣", "台中市", "彰化縣", "南投縣", "雲林縣"] },
+        { label: "南部地區", counties: ["嘉義縣", "台南市", "高雄市", "屏東縣"] },
+        { label: "東部地區", counties: ["花蓮縣", "台東縣"] },
+      ];
+      const counts = {};
+      state.spots.forEach((f) => {
+        const c = f.properties.county || "";
+        if (c) counts[c] = (counts[c] || 0) + 1;
+      });
+
+      sel.innerHTML = `<option value="">不限縣市（依下方實際騎乘距離探索周邊）</option>`;
+      groups.forEach((g) => {
+        const og = document.createElement("optgroup");
+        og.label = g.label;
+        g.counties.forEach((c) => {
+          if (!counts[c]) return;
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = `${c}（${counts[c]} 處精選景點）`;
+          og.appendChild(opt);
+        });
+        sel.appendChild(og);
+      });
+    }
+
     // 摺疊或展開左側上方設定區
     function setSetupCollapsed(collapsed) {
       const box = document.getElementById("plannerSetupBox");
@@ -1403,7 +1451,8 @@
       box.classList.toggle("hidden", collapsed);
       bar.classList.toggle("visible", collapsed);
       if (collapsed && state.origin) {
-        document.getElementById("compactOriginText").textContent = `🟢 ${state.origin.name}｜騎乘 ${state.radiusKm} km 內`;
+        const modeTxt = state.targetCounty ? `→ 🎯 ${state.targetCounty}` : `｜騎乘 ${state.radiusKm} km 內`;
+        document.getElementById("compactOriginText").textContent = `🟢 ${state.origin.name} ${modeTxt}`;
       }
     }
 
@@ -1498,11 +1547,12 @@
       await computeActualMotorcycleDistances();
     }
 
-    // 呼叫 Valhalla 機車路網矩陣（use_highways: 0）一次計算起點到周邊 40 個候選景點的實際騎行距離與時間
+    // 呼叫 Valhalla 機車路網矩陣（use_highways: 0）一次計算起點到候選景點的實際騎行距離與時間
+    // 若使用者指定了目的地縣市（如宜蘭縣），會優先把該縣市所有景點全部納入計算！
     async function computeActualMotorcycleDistances() {
       if (!state.origin) return;
       const { lat, lon } = state.origin;
-      const cacheKey = `mat_${lat.toFixed(3)}_${lon.toFixed(3)}`;
+      const cacheKey = `mat22_${lat.toFixed(3)}_${lon.toFixed(3)}_${state.targetCounty || "all"}`;
       const cached = cacheGet(cacheKey);
       if (cached) {
         state.roadMatrixMap = new Map(cached);
@@ -1510,22 +1560,33 @@
         return;
       }
 
-      // 先取直線 140 km 內最近的 42 個景點送進路網矩陣（確保 150 km 騎乘上限內幾乎全覆蓋）
-      const nearPool = state.spots
-        .map((f) => ({
-          f,
-          straightKm: haversineKm(lat, lon, f.geometry.coordinates[1], f.geometry.coordinates[0]),
-        }))
-        .filter((x) => x.straightKm <= 140)
-        .sort((a, b) => a.straightKm - b.straightKm)
-        .slice(0, 42);
+      let nearPool = [];
+      if (state.targetCounty) {
+        // 指定目的地縣市模式：直接把該縣市全部景點送進路網矩陣（不限距離，跨縣市也能準確算出騎乘公里數）
+        nearPool = state.spots
+          .filter((f) => f.properties.county === state.targetCounty)
+          .map((f) => ({
+            f,
+            straightKm: haversineKm(lat, lon, f.geometry.coordinates[1], f.geometry.coordinates[0]),
+          }))
+          .sort((a, b) => a.straightKm - b.straightKm);
+      } else {
+        nearPool = state.spots
+          .map((f) => ({
+            f,
+            straightKm: haversineKm(lat, lon, f.geometry.coordinates[1], f.geometry.coordinates[0]),
+          }))
+          .filter((x) => x.straightKm <= 140)
+          .sort((a, b) => a.straightKm - b.straightKm)
+          .slice(0, 42);
+      }
 
       if (nearPool.length === 0) return;
 
       state.isMatrixLoading = true;
       renderNearbySpots();
 
-      const resultMap = new Map();
+      const resultMap = new Map(state.roadMatrixMap);
       const missingIndices = [];
 
       try {
@@ -1548,7 +1609,7 @@
             if (cell && cell.distance != null && cell.time != null) {
               resultMap.set(spotName, {
                 roadKm: Number(cell.distance.toFixed(1)),
-                roadMin: Math.max(5, Math.round(cell.time / 60)),
+                roadMin: Math.max(5, Math.round((cell.time / 60) * MOTO_TIME_CALIBRATION)),
                 source: "valhalla",
               });
             } else {
@@ -1562,7 +1623,7 @@
         nearPool.forEach((_, idx) => missingIndices.push(idx));
       }
 
-      // 針對超過 Valhalla 矩陣 100km 上限的長途山路景點（如台中→武嶺），改用 OSRM Table 補齊實際公路距離
+      // 超過 Valhalla 矩陣 100km 上限的長途跨縣市景點（如台北→花蓮、台中→武嶺），改用 OSRM Table 補齊實際公路距離
       if (missingIndices.length > 0 && missingIndices.length <= 42) {
         try {
           const subPool = missingIndices.map((i) => nearPool[i]);
@@ -1577,7 +1638,7 @@
               if (dists[i] != null && durs[i] != null) {
                 resultMap.set(item.f.properties.name, {
                   roadKm: Number((dists[i] / 1000).toFixed(1)),
-                  roadMin: Math.max(5, Math.round((durs[i] / 60) * 1.2)),
+                  roadMin: Math.max(5, Math.round((durs[i] / 60) * 1.1)),
                   source: "osrm",
                 });
               }
@@ -1607,7 +1668,7 @@
       showToast("✅ 已設定起點，正在計算附近景點的實際機車騎乘距離...", false, 2600);
     });
 
-    // 取得目前實際騎乘距離上限內符合風景條件的景點（依實際騎乘距離由近到遠排序）
+    // 取得候選景點：若指定了目的地縣市則篩出該縣市全部景點，否則依實際機車騎乘距離上限篩選
     function getNearbyCandidates() {
       if (!state.origin) return [];
       const { lat, lon } = state.origin;
@@ -1617,7 +1678,6 @@
           const straightKm = haversineKm(lat, lon, slat, slon);
           const dir = bearingDirection(lat, lon, slat, slon);
           const roadInfo = state.roadMatrixMap.get(feat.properties.name);
-          // 優先使用實際機車路網距離；矩陣尚未回傳時暫以直線 × 1.35 推估
           const effectiveKm = roadInfo ? roadInfo.roadKm : Number((straightKm * 1.35).toFixed(1));
           return {
             feature: feat,
@@ -1629,7 +1689,11 @@
           };
         })
         .filter((item) => {
-          if (item.effectiveKm > state.radiusKm) return false;
+          if (state.targetCounty) {
+            if (item.feature.properties.county !== state.targetCounty) return false;
+          } else {
+            if (item.effectiveKm > state.radiusKm) return false;
+          }
           if (state.plannerCat !== "全部" && item.feature.properties.category !== state.plannerCat) return false;
           return true;
         })
@@ -1639,18 +1703,26 @@
     function renderNearbySpots() {
       const listEl = document.getElementById("nearbyList");
       const statusEl = document.getElementById("nearbyStatusText");
+      const recBtn = document.getElementById("btnAutoRecommend");
       if (!state.origin) return;
 
       const candidates = getNearbyCandidates();
-      statusEl.textContent = state.isMatrixLoading
-        ? `⏳ 正在計算機車實際騎乘距離...（暫估 ${candidates.length} 處）`
-        : `實際騎乘 ${state.radiusKm} km 內找到 ${candidates.length} 處好景點`;
+      if (state.targetCounty) {
+        statusEl.textContent = state.isMatrixLoading
+          ? `⏳ 計算前往「${state.targetCounty}」實際騎乘距離中...`
+          : `🎯 前往「${state.targetCounty}」精選 ${candidates.length} 處景點`;
+      } else {
+        statusEl.textContent = state.isMatrixLoading
+          ? `⏳ 正在計算機車實際騎乘距離...（暫估 ${candidates.length} 處）`
+          : `實際騎乘 ${state.radiusKm} km 內找到 ${candidates.length} 處好景點`;
+      }
+      recBtn.textContent = state.lastRecommendKey ? "🎲 換一批推薦" : "✨ 一鍵推薦順遊";
       listEl.innerHTML = "";
 
       if (candidates.length === 0) {
         listEl.innerHTML = `
           <div style="padding:15px; text-align:center; color:#a3bdb5; font-size:12px; background:rgba(255,255,255,0.03); border-radius:9px;">
-            實際騎乘 ${state.radiusKm} km 內沒有符合條件的景點，試著把騎乘距離上限拉大或點「<b>全部風景</b>」！
+            目前篩選條件下沒有符合景點，請點選「<b>全部風景</b>」或調整距離／目的地縣市！
           </div>`;
         return;
       }
@@ -1735,40 +1807,75 @@
       return ordered;
     }
 
-    // 一鍵推薦順遊（以實際騎乘距離挑選 3 個順路且風景多元的景點並規劃機車路線）
+    // 一鍵推薦順遊／換一批不重複推薦：優先挑「尚未推薦過」且風景多元、路線順暢的新組合！
     async function autoRecommendTrip() {
       if (!state.origin) return;
       const candidates = getNearbyCandidates();
-      if (candidates.length === 0) { showToast("此騎乘距離內找不到景點，請拉大距離滑桿！", true, 3000); return; }
+      if (candidates.length === 0) { showToast("目前條件找不到景點，請拉大騎乘距離或換個縣市！", true, 3000); return; }
 
-      const picked = [];
-      const usedCats = new Set();
-      const pool = candidates.filter((c) => c.effectiveKm >= 5);
-      const source = pool.length >= 3 ? pool : candidates;
+      const pool = (!state.targetCounty && candidates.filter((c) => c.effectiveKm >= 5).length >= 3)
+        ? candidates.filter((c) => c.effectiveKm >= 5)
+        : candidates;
 
-      picked.push(source[0].feature);
-      usedCats.add(source[0].feature.properties.category);
+      const desiredCount = Math.min(3, pool.length);
 
-      const topPool = source.slice(1, Math.min(source.length, 15));
-      while (picked.length < Math.min(3, source.length)) {
-        const last = picked[picked.length - 1];
-        const [llon, llat] = last.geometry.coordinates;
-        let best = null, bestScore = Infinity;
-        for (const cand of topPool) {
-          const f = cand.feature;
-          if (picked.includes(f)) continue;
-          const [clon, clat] = f.geometry.coordinates;
-          const stepDist = haversineKm(llat, llon, clat, clon);
-          const score = stepDist * (usedCats.has(f.properties.category) ? 1.0 : 0.72);
-          if (score < bestScore) { bestScore = score; best = f; }
+      // 嘗試最多 12 次加權抽樣，挑出「最少重複＋風景多元＋與上次完全不同」的順遊組合
+      let bestCombo = null;
+      let bestComboScore = Infinity;
+
+      for (let attempt = 0; attempt < 12; attempt++) {
+        // 依「已被推薦次數最少」優先排序並加入適度隨機性，讓每次按「換一批」都有新體驗
+        const ranked = [...pool].sort((a, b) => {
+          const ua = state.recommendUseCount.get(a.feature.properties.name) || 0;
+          const ub = state.recommendUseCount.get(b.feature.properties.name) || 0;
+          if (ua !== ub) return ua - ub;
+          return Math.random() - 0.5;
+        });
+
+        const seed = ranked[0].feature;
+        const picked = [seed];
+        const usedCats = new Set([seed.properties.category]);
+
+        while (picked.length < desiredCount) {
+          const last = picked[picked.length - 1];
+          const [llon, llat] = last.geometry.coordinates;
+          let nextBest = null;
+          let nextScore = Infinity;
+
+          for (const cand of ranked) {
+            const f = cand.feature;
+            if (picked.includes(f)) continue;
+            const [clon, clat] = f.geometry.coordinates;
+            const stepDist = haversineKm(llat, llon, clat, clon);
+            const usedTimes = state.recommendUseCount.get(f.properties.name) || 0;
+            // 未推薦過的景點給予強優先權，不同風景類型給予多樣性加分，並加入小幅隨機擾動
+            const score = stepDist * (usedCats.has(f.properties.category) ? 1.0 : 0.72) + usedTimes * 55 + Math.random() * 14;
+            if (score < nextScore) { nextScore = score; nextBest = f; }
+          }
+          if (!nextBest) break;
+          picked.push(nextBest);
+          usedCats.add(nextBest.properties.category);
         }
-        if (!best) break;
-        picked.push(best);
-        usedCats.add(best.properties.category);
+
+        const ordered = orderStopsOptimally(state.origin, picked);
+        const key = ordered.map((f) => f.properties.name).sort().join("|");
+        const repeatPenalty = key === state.lastRecommendKey ? 9999 : 0;
+        const usedSum = ordered.reduce((acc, f) => acc + (state.recommendUseCount.get(f.properties.name) || 0), 0);
+        const totalScore = repeatPenalty + usedSum * 40 + Math.random() * 5;
+        if (totalScore < bestComboScore) {
+          bestComboScore = totalScore;
+          bestCombo = { ordered, key };
+        }
       }
 
-      const ordered = orderStopsOptimally(state.origin, picked);
-      state.orderedStopNames = ordered.map((f) => f.properties.name);
+      if (!bestCombo) return;
+      state.lastRecommendKey = bestCombo.key;
+      bestCombo.ordered.forEach((f) => {
+        const n = f.properties.name;
+        state.recommendUseCount.set(n, (state.recommendUseCount.get(n) || 0) + 1);
+      });
+
+      state.orderedStopNames = bestCombo.ordered.map((f) => f.properties.name);
       renderNearbySpots();
       updateBuildButton();
       await buildPlannedRoute(true);
@@ -1814,7 +1921,7 @@
         const out = {
           coords: allCoords,
           totalKm: Number(data.trip.summary.length.toFixed(1)),
-          rideMinutes: Math.max(5, Math.round(data.trip.summary.time / 60)),
+          rideMinutes: Math.max(5, Math.round((data.trip.summary.time / 60) * MOTO_TIME_CALIBRATION)),
           engine: "Valhalla 機車避國道路網",
         };
         cacheSet(cacheKey, out);
@@ -1992,6 +2099,7 @@
       }
     }
 
+    // 優先使用 Valhalla /height（SRTM 30m、不限流、極穩定）查詢高程，失敗再備援 Open-Meteo Elevation
     async function fetchLiveRouteElevation(sampleLonLat, exactTotalKm = 0) {
       const cumKm = [0];
       for (let i = 1; i < sampleLonLat.length; i++) {
@@ -2001,10 +2109,39 @@
       const scale = exactTotalKm > 0 ? exactTotalKm / rawEnd : 1;
       const scaledKm = cumKm.map((k) => Number((k * scale).toFixed(2)));
 
-      const cacheKey = `elev_${sampleLonLat[0][0].toFixed(3)}_${sampleLonLat[sampleLonLat.length - 1][0].toFixed(3)}_${exactTotalKm}`;
+      const cacheKey = `elev22_${sampleLonLat[0][0].toFixed(3)}_${sampleLonLat[sampleLonLat.length - 1][0].toFixed(3)}_${exactTotalKm}`;
       const cached = cacheGet(cacheKey);
       if (cached) return cached;
 
+      // 主引擎：Valhalla /height（免費公開、CORS:*、不會像 Open-Meteo 偶發 429）
+      try {
+        const res = await fetch("https://valhalla1.openstreetmap.de/height", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            range: false,
+            shape: sampleLonLat.map((p) => ({ lat: Number(p[1].toFixed(5)), lon: Number(p[0].toFixed(5)) })),
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const heights = data.height || [];
+          if (heights.length === sampleLonLat.length && heights.some((v) => v != null && v > 0)) {
+            const pts = sampleLonLat.map((pt, i) => ({
+              km: scaledKm[i],
+              elev: Number((heights[i] ?? 0).toFixed(1)),
+              lon: pt[0],
+              lat: pt[1],
+            }));
+            cacheSet(cacheKey, pts);
+            return pts;
+          }
+        }
+      } catch (e) {
+        console.warn("Valhalla height 暫時異常，切換 Open-Meteo 備援：", e);
+      }
+
+      // 備援引擎：Open-Meteo Elevation API
       try {
         const lats = sampleLonLat.map((p) => p[1].toFixed(4)).join(",");
         const lons = sampleLonLat.map((p) => p[0].toFixed(4)).join(",");
@@ -2180,11 +2317,16 @@
       box.style.display = "block";
       box.innerHTML = `
         <div class="plan-summary-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap;">
             <span style="font-weight:800; font-size:13.5px; color:#fde68a;">🏍 機車專屬路線</span>
-            <button id="btnShowRouteGas" class="btn-sm" style="padding:2.5px 8px; font-size:11px;">
-              ⛽ 沿途加油站 (${trip.routeGasStations.length})
-            </button>
+            <div style="display:flex; gap:5px;">
+              <button id="btnShuffleTrip" class="btn-sm accent" style="padding:2.5px 8px; font-size:11px;" title="不重複推薦另一組景點">
+                🎲 換一批
+              </button>
+              <button id="btnShowRouteGas" class="btn-sm" style="padding:2.5px 8px; font-size:11px;">
+                ⛽ 加油站 (${trip.routeGasStations.length})
+              </button>
+            </div>
           </div>
 
           <div class="plan-grid">
@@ -2193,8 +2335,9 @@
               <div class="mini-kpi-val">${trip.totalKm} km</div>
             </div>
             <div class="mini-kpi">
-              <div class="mini-kpi-label">騎乘＋停留總時長</div>
-              <div class="mini-kpi-val">${formatDuration(trip.rideMinutes + trip.stayMinutes)}</div>
+              <div class="mini-kpi-label">預估純騎乘時間</div>
+              <div class="mini-kpi-val" style="color:#5eead4;">${formatDuration(trip.rideMinutes)}</div>
+              <div style="font-size:9.8px; color:#a3bdb5;">含停留 ${trip.stayMinutes} 分共 ${formatDuration(trip.rideMinutes + trip.stayMinutes)}</div>
             </div>
             <div class="mini-kpi">
               <div class="mini-kpi-label">預估油耗與油錢</div>
@@ -2257,6 +2400,7 @@
         });
       });
 
+      document.getElementById("btnShuffleTrip").addEventListener("click", autoRecommendTrip);
       document.getElementById("btnExportGpx").addEventListener("click", exportPlannedTripGpx);
       document.getElementById("btnShowRouteGas").addEventListener("click", highlightRouteGasStations);
       document.getElementById("btnShareLink").addEventListener("click", copyShareableLink);
@@ -2727,6 +2871,31 @@
     });
 
     document.getElementById("btnPickOnMap").addEventListener("click", () => setPickOriginMode(!state.isPickingOrigin));
+
+    // 切換「目的地縣市」下拉選單：指定縣市時隱藏距離滑桿、放寬全縣推薦並重算實際騎乘距離
+    document.getElementById("targetCountySelect").addEventListener("change", async (e) => {
+      state.targetCounty = e.target.value;
+      state.lastRecommendKey = "";
+      state.recommendUseCount.clear();
+
+      const isTargeted = Boolean(state.targetCounty);
+      document.getElementById("targetCountyBadge").style.display = isTargeted ? "inline-block" : "none";
+      document.getElementById("radiusSliderWrap").style.display = isTargeted ? "none" : "flex";
+      if (bufferCircle) bufferCircle.setStyle({ opacity: isTargeted ? 0 : 1, fillOpacity: isTargeted ? 0 : 0.07 });
+
+      if (state.origin) {
+        if (state.plannedTrip) clearFullPlan();
+        await computeActualMotorcycleDistances();
+        // 若指定目的地縣市，把地圖自動縮放到同時容納起點與該縣市全部景點
+        if (isTargeted) {
+          const pts = [[state.origin.lat, state.origin.lon]];
+          state.spots
+            .filter((f) => f.properties.county === state.targetCounty)
+            .forEach((f) => pts.push([f.geometry.coordinates[1], f.geometry.coordinates[0]]));
+          if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [45, 45] });
+        }
+      }
+    });
 
     document.getElementById("radiusSlider").addEventListener("input", (e) => {
       state.radiusKm = Number(e.target.value);
