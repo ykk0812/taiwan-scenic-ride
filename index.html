@@ -82,10 +82,9 @@
     }
     #map.picking-origin { cursor: crosshair !important; }
 
-    /* 微調 Leaflet 左上角控制元件位置，自動跟隨頂部懸浮指揮條高度 */
-    :root { --ribbon-bottom: 82px; }
-    .leaflet-top.leaflet-left { top: var(--ribbon-bottom) !important; left: 10px !important; }
-    .leaflet-top.leaflet-right { top: var(--ribbon-bottom) !important; right: 10px !important; }
+    /* Leaflet 左上角縮放與圖層控制項，乾淨貼近左上角 */
+    .leaflet-top.leaflet-left { top: 10px !important; left: 10px !important; }
+    .leaflet-top.leaflet-right { top: 10px !important; right: 10px !important; }
 
     .leaflet-control-zoom {
       border: 1px solid var(--border) !important;
@@ -125,53 +124,62 @@
     }
 
     /* =========================================================================
-       頂部懸浮橫向指揮條（整合品牌、起點、目的地縣市、距離與一鍵推薦）
+       左上角精簡地圖工具浮動鈕（釋放整片地圖頂部空間）
        ========================================================================= */
-    .top-ribbon {
+    .map-float-tools {
       position: fixed;
-      top: 12px;
-      left: 14px;
-      right: 14px;
-      z-index: 1000;
+      top: 14px;
+      left: 58px;
+      z-index: 900;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 8px 12px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(16px);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      box-shadow: var(--shadow-lg);
-      min-height: 58px;
+      gap: 7px;
+      pointer-events: none;
     }
+    .map-float-tools .btn {
+      pointer-events: auto;
+      background: var(--glass-strong);
+      backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-md);
+      padding: 6.5px 11px;
+    }
+    .map-float-tools .btn.active-toggle { background: var(--navy); color: #fff; }
 
+    /* 右側面板內品牌標題列與起點／縣市設定區 */
+    .dock-brand-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 13px 10px;
+      background: linear-gradient(135deg, #f4f8fc 0%, #ffffff 60%, #fff7f4 100%);
+      border-bottom: 1px solid var(--border);
+    }
     .brand-chip {
       display: flex;
       align-items: center;
       gap: 9px;
-      padding-right: 12px;
-      border-right: 1px solid var(--border);
-      flex-shrink: 0;
+      min-width: 0;
     }
     .brand-emblem {
-      width: 36px;
-      height: 36px;
-      border-radius: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
       background: linear-gradient(135deg, var(--navy) 0%, #1d6496 55%, var(--coral) 100%);
       color: #fff;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 800;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 12px rgba(15, 61, 94, 0.25);
+      box-shadow: 0 4px 10px rgba(15, 61, 94, 0.24);
       flex-shrink: 0;
     }
-    .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-    .brand-name { font-size: 14.5px; font-weight: 800; color: var(--navy); letter-spacing: 0.2px; }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+    .brand-name { font-size: 15px; font-weight: 800; color: var(--navy); letter-spacing: 0.2px; }
     .brand-tag {
       margin-top: 2px;
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 700;
       color: var(--teal);
       display: inline-flex;
@@ -179,33 +187,52 @@
       gap: 4px;
     }
 
-    /* 橫向表單控制組 */
-    .ribbon-controls {
+    /* 可收合起點／目的地摘要條（規劃完成檢視行程時自動摺疊，騰出更多空間） */
+    .setup-summary-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #f0f7fc;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .setup-summary-bar.visible { display: flex; }
+
+    .dock-setup-box {
+      padding: 10px 12px 9px;
+      background: rgba(246, 248, 251, 0.85);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .dock-setup-box.hidden { display: none; }
+
+    .setup-row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex: 1;
-      min-width: 0;
+      gap: 6px;
+      width: 100%;
     }
 
     .origin-field {
       display: flex;
       align-items: center;
       gap: 4px;
-      background: var(--surface-soft);
+      background: #fff;
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 11px;
       padding: 3px 5px 3px 10px;
-      flex: 1 1 240px;
-      min-width: 220px;
-      max-width: 340px;
+      flex: 1;
+      min-width: 0;
       overflow: hidden;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .origin-field:focus-within {
       border-color: var(--navy-mid);
       box-shadow: 0 0 0 3px rgba(29, 91, 133, 0.12);
-      background: #fff;
     }
     .origin-dot {
       width: 9px;
@@ -219,49 +246,50 @@
       border: none;
       background: transparent;
       color: var(--ink-main);
-      font-size: 13px;
+      font-size: 12.8px;
       font-weight: 500;
       outline: none;
       width: 100%;
-      min-width: 80px;
+      min-width: 60px;
       font-family: inherit;
     }
     .ribbon-input::placeholder { color: var(--ink-muted); font-weight: 400; }
 
     .ribbon-select {
+      width: 100%;
       padding: 7.5px 10px;
-      border-radius: 12px;
+      border-radius: 11px;
       border: 1px solid var(--border);
-      background: var(--surface-soft);
+      background: #fff;
       color: var(--ink-main);
       font-size: 12.5px;
       font-weight: 600;
       outline: none;
       cursor: pointer;
-      max-width: 205px;
       font-family: inherit;
       transition: border-color 0.2s;
     }
-    .ribbon-select:focus, .ribbon-select:hover { border-color: var(--navy-mid); background: #fff; }
+    .ribbon-select:focus, .ribbon-select:hover { border-color: var(--navy-mid); }
 
     .radius-pill-box {
       display: flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 11px;
-      background: var(--surface-soft);
+      padding: 5px 10px;
+      background: #fff;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      flex-shrink: 0;
+      border-radius: 11px;
+      flex: 1;
+      min-width: 0;
     }
-    .radius-pill-box input[type="range"] { width: 76px; accent-color: var(--navy); cursor: pointer; }
-    .radius-pill-val { font-size: 11.5px; font-weight: 800; color: var(--navy); min-width: 56px; text-align: right; }
+    .radius-pill-box input[type="range"] { flex: 1; min-width: 60px; accent-color: var(--navy); cursor: pointer; }
+    .radius-pill-val { font-size: 11.5px; font-weight: 800; color: var(--navy); min-width: 54px; text-align: right; white-space: nowrap; }
 
     .county-active-pill {
       display: none;
       align-items: center;
       gap: 4px;
-      padding: 5px 10px;
+      padding: 5.5px 11px;
       border-radius: 999px;
       background: rgba(37, 99, 235, 0.1);
       color: #1d4ed8;
@@ -269,6 +297,7 @@
       font-size: 11.5px;
       font-weight: 700;
       white-space: nowrap;
+      flex: 1;
     }
 
     /* 通用精緻按鈕 */
@@ -305,24 +334,15 @@
     .btn.active-pick { background: #dc2626; border-color: #dc2626; color: #fff; }
     .btn.active-toggle { background: var(--navy); border-color: var(--navy); color: #fff; }
 
-    .ribbon-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding-left: 8px;
-      border-left: 1px solid var(--border);
-      flex-shrink: 0;
-    }
-
     /* =========================================================================
-       右側浮動玻璃行程抽屜（取代左側固定暗黑欄）
+       右側浮動玻璃行程抽屜（全高懸浮圓角設計，完全不切斷地圖視野）
        ========================================================================= */
     .right-dock {
       position: fixed;
-      top: var(--ribbon-bottom);
+      top: 14px;
       right: 14px;
       bottom: 14px;
-      width: 436px;
+      width: 438px;
       max-width: calc(100vw - 28px);
       z-index: 950;
       background: var(--glass-bg);
@@ -984,7 +1004,7 @@
 
     .pick-banner {
       position: fixed;
-      top: var(--ribbon-bottom);
+      top: 16px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 1050;
@@ -1096,7 +1116,7 @@
     /* 系統通知膠囊 */
     .toast-banner {
       position: fixed;
-      top: var(--ribbon-bottom);
+      top: 16px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 2200;
@@ -1113,26 +1133,16 @@
     .toast-banner.error { background: #b91c1c; }
 
     /* 響應式調整（平板、半螢幕與窄螢幕） */
-    @media (max-width: 1140px) {
-      .brand-tag { display: none; }
-      .radius-pill-box input[type="range"] { width: 58px; }
-      .ribbon-select { max-width: 175px; }
-    }
     @media (max-width: 960px) {
-      .top-ribbon { flex-wrap: wrap; padding: 8px 10px; gap: 7px; }
-      .brand-chip { border-right: none; padding-right: 0; }
-      .ribbon-actions { border-left: none; padding-left: 0; margin-left: auto; }
-      .ribbon-controls { order: 3; width: 100%; flex-wrap: wrap; gap: 6px; }
-      .origin-field { flex: 1 1 250px; max-width: none; }
-      .ribbon-select { max-width: 185px; }
-      .right-dock { width: 344px; }
-      .elevation-float { right: 370px; height: 214px; padding: 8px 12px 7px; }
+      .right-dock { width: 360px; }
+      .elevation-float { right: 386px; height: 214px; padding: 8px 12px 7px; }
       .elevation-float.wide { right: 14px; }
       .elevation-float:not(.wide) .stat-hide-sm { display: none; }
       .elevation-float:not(.wide) .elev-hint span:last-child { display: none; }
       .legend-float { display: none; }
     }
     @media (max-width: 680px) {
+      .right-dock { width: calc(100vw - 28px); }
       .elevation-float { right: 14px; z-index: 970; }
     }
   </style>
@@ -1144,58 +1154,77 @@
   <!-- 100% 滿版互動地圖底層 -->
   <div id="map"></div>
 
-  <!-- 頂部懸浮橫向指揮條 -->
-  <header class="top-ribbon">
-    <div class="brand-chip">
-      <div class="brand-emblem">騎</div>
-      <div class="brand-text">
-        <span class="brand-name">島嶼機旅 GIS</span>
-        <span class="brand-tag">● 純機車・避國道・340景點</span>
+  <!-- 左上角精簡地圖工具浮動鈕（不遮擋台灣北部與海面視野） -->
+  <div class="map-float-tools">
+    <button id="btnFitTaiwan" class="btn" title="縮放至台灣全島">🗺 全台</button>
+    <button id="btnToggleProfile" class="btn" style="display:none;" title="顯示／收合高程剖面">⛰ 高程</button>
+    <button id="btnToggleDock" class="btn active-toggle" title="開啟／收合右側行程面板">☰ 規劃面板</button>
+  </div>
+
+  <!-- 右側懸浮圓角行程抽屜（整合品牌、起點／目的地設定與景點行程） -->
+  <aside id="rightDock" class="right-dock">
+    <!-- 品牌標題列 -->
+    <div class="dock-brand-header">
+      <div class="brand-chip">
+        <div class="brand-emblem">騎</div>
+        <div class="brand-text">
+          <span class="brand-name">島嶼機旅 GIS</span>
+          <span class="brand-tag">● 純機車・避國道・340景點</span>
+        </div>
       </div>
+      <button id="btnCollapseDockInner" class="btn" style="padding:4.5px 9px; font-size:11.5px;" title="收合右側面板">收合 ▸</button>
     </div>
 
-    <div class="ribbon-controls">
-      <!-- 起點輸入與定位控制 -->
-      <div class="origin-field">
-        <span class="origin-dot" title="出發起點"></span>
-        <input
-          id="originInput"
-          class="ribbon-input"
-          type="text"
-          placeholder="輸入出發起點（如：台北車站、逢甲）"
-          autocomplete="off"
-        />
-        <button id="btnSearchOrigin" class="btn navy" style="padding:5px 10px; font-size:12px;">定位</button>
-        <button id="btnUseGps" class="btn icon-only" title="使用目前 GPS 位置">📍</button>
-        <button id="btnPickOnMap" class="btn icon-only" title="直接點地圖設起點">🗺</button>
+    <!-- 檢視規劃結果時的精簡起點／縣市摘要條 -->
+    <div id="setupSummaryBar" class="setup-summary-bar">
+      <span id="setupSummaryText" style="font-weight:700; color:var(--navy); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🟢 起點：--</span>
+      <button id="btnExpandSetup" class="btn" style="padding:3px 9px; font-size:11px;">▼ 修改起點／縣市</button>
+    </div>
+
+    <!-- 起點、想去哪個縣市與距離設定區 -->
+    <div id="dockSetupBox" class="dock-setup-box">
+      <div class="setup-row">
+        <div class="origin-field">
+          <span class="origin-dot" title="出發起點"></span>
+          <input
+            id="originInput"
+            class="ribbon-input"
+            type="text"
+            placeholder="輸入出發起點（如：台北車站、逢甲）"
+            autocomplete="off"
+          />
+          <button id="btnSearchOrigin" class="btn navy" style="padding:5px 10px; font-size:12px;">定位</button>
+          <button id="btnUseGps" class="btn icon-only" title="使用目前 GPS 位置">📍</button>
+          <button id="btnPickOnMap" class="btn icon-only" title="直接點地圖設起點">🗺</button>
+        </div>
       </div>
 
-      <!-- 目的地縣市下拉選單 -->
-      <select id="targetCountySelect" class="ribbon-select" title="選擇想前往旅遊的縣市">
-        <option value="">🎯 不限縣市（探索周邊）</option>
+      <div class="quick-cities">
+        <span style="font-weight:700; color:var(--navy);">快速起點：</span>
+        <button class="city-pill" data-city="台北車站" data-lat="25.0478" data-lon="121.5170">台北</button>
+        <button class="city-pill" data-city="台中火車站" data-lat="24.1373" data-lon="120.6869">台中</button>
+        <button class="city-pill" data-city="台南火車站" data-lat="22.9971" data-lon="120.2129">台南</button>
+        <button class="city-pill" data-city="高雄火車站" data-lat="22.6396" data-lon="120.3021">高雄</button>
+        <button class="city-pill" data-city="花蓮火車站" data-lat="23.9933" data-lon="121.6015">花蓮</button>
+      </div>
+
+      <!-- 目的地縣市下拉選單（清楚引導新手選擇） -->
+      <select id="targetCountySelect" class="ribbon-select" title="選擇想騎車前往旅遊的縣市">
+        <option value="">🎯 你想去哪個縣市？（預設：探索起點周邊）</option>
       </select>
 
-      <!-- 騎乘距離上限滑桿（未選縣市時顯示） -->
-      <div id="radiusSliderWrap" class="radius-pill-box">
-        <span style="font-size:11px; color:var(--ink-sub); font-weight:700;">騎乘</span>
-        <input id="radiusSlider" type="range" min="15" max="150" step="5" value="60" />
-        <span id="radiusValueBadge" class="radius-pill-val">60 km內</span>
+      <!-- 騎乘距離上限滑桿 ＋ 一鍵推薦按鈕 -->
+      <div class="setup-row">
+        <div id="radiusSliderWrap" class="radius-pill-box">
+          <span style="font-size:11px; color:var(--ink-sub); font-weight:700; white-space:nowrap;">騎乘範圍</span>
+          <input id="radiusSlider" type="range" min="15" max="150" step="5" value="60" />
+          <span id="radiusValueBadge" class="radius-pill-val">60 km內</span>
+        </div>
+        <span id="targetCountyBadge" class="county-active-pill">🎯 指定縣市模式</span>
+        <button id="btnAutoRecommend" class="btn coral" style="display:none; padding:6.5px 11px;">✨ 一鍵推薦</button>
       </div>
-      <span id="targetCountyBadge" class="county-active-pill">🎯 指定縣市模式</span>
-
-      <!-- 一鍵推薦順遊／換一批 -->
-      <button id="btnAutoRecommend" class="btn coral" style="display:none;">✨ 一鍵推薦</button>
     </div>
 
-    <div class="ribbon-actions">
-      <button id="btnFitTaiwan" class="btn" title="縮放至台灣全島">🗺 全台</button>
-      <button id="btnToggleProfile" class="btn" style="display:none;" title="顯示／收合高程剖面">⛰ 高程</button>
-      <button id="btnToggleDock" class="btn active-toggle" title="開啟／收合右側行程面板">☰ 面板</button>
-    </div>
-  </header>
-
-  <!-- 右側懸浮圓角行程抽屜 -->
-  <aside id="rightDock" class="right-dock">
     <div class="dock-tabs-wrap">
       <div class="segmented-tabs">
         <button id="tabBtnExplore" class="seg-tab active" data-tab="explore">
@@ -1212,15 +1241,6 @@
     <!-- 分頁 1：探索景點 -->
     <div id="paneExplore" class="dock-pane active">
       <div class="explore-toolbar">
-        <div class="quick-cities">
-          <span style="font-weight:700; color:var(--navy);">快速起點：</span>
-          <button class="city-pill" data-city="台北車站" data-lat="25.0478" data-lon="121.5170">台北</button>
-          <button class="city-pill" data-city="台中火車站" data-lat="24.1373" data-lon="120.6869">台中</button>
-          <button class="city-pill" data-city="台南火車站" data-lat="22.9971" data-lon="120.2129">台南</button>
-          <button class="city-pill" data-city="高雄火車站" data-lat="22.6396" data-lon="120.3021">高雄</button>
-          <button class="city-pill" data-city="花蓮火車站" data-lat="23.9933" data-lon="121.6015">花蓮</button>
-        </div>
-
         <div id="plannerCategoryChips" class="chips-row">
           <button class="chip active" data-cat="全部">全部</button>
           <button class="chip" data-cat="山景展望"><span class="chip-dot" style="background:#10b981;"></span>山景展望</button>
@@ -1725,7 +1745,7 @@
       const counts = {};
       state.spots.forEach((f) => { const c = f.properties.county || ""; if (c) counts[c] = (counts[c] || 0) + 1; });
 
-      sel.innerHTML = `<option value="">🎯 不限縣市（探索周邊）</option>`;
+      sel.innerHTML = `<option value="">🎯 你想去哪個縣市？（預設：探索起點周邊）</option>`;
       groups.forEach((g) => {
         const og = document.createElement("optgroup");
         og.label = g.label;
@@ -1744,11 +1764,20 @@
     function getFitPadding() {
       const dockHidden = document.getElementById("rightDock").classList.contains("collapsed");
       const elevHidden = document.getElementById("profileDrawer").classList.contains("hidden");
-      const dockW = window.innerWidth <= 960 ? 372 : 466;
+      const dockW = window.innerWidth <= 960 ? 386 : 466;
       return {
-        paddingTopLeft: [54, 96],
+        paddingTopLeft: [58, 56],
         paddingBottomRight: [dockHidden ? 40 : dockW, elevHidden ? 50 : 265],
       };
+    }
+
+    function setSetupCollapsed(collapsed) {
+      document.getElementById("dockSetupBox").classList.toggle("hidden", collapsed);
+      document.getElementById("setupSummaryBar").classList.toggle("visible", collapsed);
+      if (collapsed && state.origin) {
+        const modeTxt = state.targetCounty ? `→ 🎯 ${state.targetCounty}` : `｜騎乘 ${state.radiusKm} km 內`;
+        document.getElementById("setupSummaryText").textContent = `🟢 ${state.origin.name} ${modeTxt}`;
+      }
     }
 
     // 產生類似 Google Maps 經典紅色水滴地標＋白邊紅字名稱標籤
@@ -1911,6 +1940,10 @@
         }
       }
 
+      if (state.orderedStopNames.length > 0) {
+        autoOptimizeSelectedOrder();
+        renderSelectedSpotPins();
+      }
       renderNearbySpots();
       updateBuildButton();
       await computeActualMotorcycleDistances();
@@ -2023,9 +2056,22 @@
     });
 
     function getNearbyCandidates() {
-      if (!state.origin) return [];
-      const { lat, lon } = state.origin;
       const kw = state.spotKeyword.trim().toLowerCase();
+
+      // 尚未設定起點時：只要使用者輸入關鍵字、選縣市或點分類，依然從全台 340 處景點篩選呈現
+      if (!state.origin) {
+        return state.spots
+          .filter((feat) => {
+            const p = feat.properties;
+            if (state.targetCounty && p.county !== state.targetCounty) return false;
+            if (state.plannerCat !== "全部" && p.category !== state.plannerCat) return false;
+            if (kw && !`${p.name} ${p.county || ""} ${p.category} ${p.tip}`.toLowerCase().includes(kw)) return false;
+            return true;
+          })
+          .map((feat) => ({ feature: feat, straightKm: null, dir: "", roadKm: null, roadMin: null, effectiveKm: 0 }));
+      }
+
+      const { lat, lon } = state.origin;
       return state.spots
         .map((feat) => {
           const [slon, slat] = feat.geometry.coordinates;
@@ -2053,16 +2099,33 @@
       const listEl = document.getElementById("nearbyList");
       const statusEl = document.getElementById("nearbyStatusText");
       const recBtn = document.getElementById("btnAutoRecommend");
-      if (!state.origin) return;
+      const kw = state.spotKeyword.trim();
+
+      // 尚未定位且未輸入任何篩選條件時，顯示新手引導卡
+      if (!state.origin && !kw && !state.targetCounty && state.plannerCat === "全部") {
+        document.getElementById("badgeExploreCount").textContent = String(state.spots.length);
+        statusEl.textContent = "請先設定出發起點，或直接搜尋全台 340 處景點";
+        listEl.innerHTML = `
+          <div class="empty-guide">
+            <h4>🏍 開始你的機車賞景小旅行</h4>
+            上方輸入台灣任一地名、點選「<b>快速起點</b>」或按 <b>🗺 點地圖</b> 設起點。<br>
+            也可先在上方選擇「<b>你想去哪個縣市</b>」或直接搜尋關鍵字瀏覽全台 <b>340 處景點</b>！
+          </div>`;
+        return;
+      }
 
       const candidates = getNearbyCandidates();
       document.getElementById("badgeExploreCount").textContent = String(candidates.length);
-      if (state.targetCounty) {
+
+      if (!state.origin) {
+        const label = state.targetCounty ? `「${state.targetCounty}」` : kw ? `「${kw}」` : `「${state.plannerCat}」`;
+        statusEl.textContent = `🔍 全台符合 ${label} 共 ${candidates.length} 處（尚未設定起點）`;
+      } else if (state.targetCounty) {
         statusEl.textContent = state.isMatrixLoading
           ? `⏳ 計算前往「${state.targetCounty}」實際騎乘距離中...`
           : `🎯 前往「${state.targetCounty}」共 ${candidates.length} 處景點`;
-      } else if (state.spotKeyword.trim()) {
-        statusEl.textContent = `🔍 符合「${state.spotKeyword.trim()}」共 ${candidates.length} 處`;
+      } else if (kw) {
+        statusEl.textContent = `🔍 符合「${kw}」共 ${candidates.length} 處`;
       } else {
         statusEl.textContent = state.isMatrixLoading
           ? `⏳ 正在計算機車實際距離...（暫估 ${candidates.length} 處）`
@@ -2071,8 +2134,19 @@
       recBtn.textContent = state.lastRecommendKey ? "🎲 換一批" : "✨ 一鍵推薦";
       listEl.innerHTML = "";
 
+      // 若尚未設定起點但正在瀏覽／搜尋景點，於清單最上方加上醒目提醒條
+      if (!state.origin) {
+        const notice = document.createElement("div");
+        notice.style.cssText = "padding:8px 10px; border-radius:10px; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:11.6px; font-weight:700; line-height:1.45;";
+        notice.innerHTML = `⚠️ <b>尚未設定出發起點</b>：目前先為你列出全台符合的景點，設定上方起點或點「<b>快速起點</b>」即可計算實際騎乘距離與路線！`;
+        listEl.appendChild(notice);
+      }
+
       if (candidates.length === 0) {
-        listEl.innerHTML = `<div class="empty-guide">目前條件沒有符合的景點，請清除關鍵字、點選「<b>全部</b>」或放寬騎乘距離／更換縣市！</div>`;
+        const empty = document.createElement("div");
+        empty.className = "empty-guide";
+        empty.innerHTML = `目前條件沒有符合的景點，請清除關鍵字、點選「<b>全部</b>」或放寬騎乘距離／更換縣市！`;
+        listEl.appendChild(empty);
         return;
       }
 
@@ -2082,9 +2156,15 @@
         const checked = orderIdx >= 0;
         const catColor = SPOT_COLORS[p.category] || "#10b981";
 
-        const roadBadge = roadKm != null
-          ? `<span class="road-dist-badge">🏍 騎乘 ${roadKm} km（約 ${roadMin} 分）</span>`
-          : `<span class="road-dist-badge" style="opacity:0.7;">🏍 估算約 ${(straightKm * 1.35).toFixed(1)} km</span>`;
+        let distRowHtml = "";
+        if (!state.origin) {
+          distRowHtml = `<div class="dist-row"><span class="road-dist-badge" style="background:#fff7ed; color:#9a3412; border-color:#fed7aa;">📍 請先設定起點以計算騎乘距離</span></div>`;
+        } else {
+          const roadBadge = roadKm != null
+            ? `<span class="road-dist-badge">🏍 騎乘 ${roadKm} km（約 ${roadMin} 分）</span>`
+            : `<span class="road-dist-badge" style="opacity:0.7;">🏍 估算約 ${(straightKm * 1.35).toFixed(1)} km</span>`;
+          distRowHtml = `<div class="dist-row">${roadBadge}<span class="straight-dist">直線 ${straightKm.toFixed(1)} km ${dir}</span></div>`;
+        }
         const orderTag = checked ? `<span class="order-pill">第 ${orderIdx + 1} 站</span>` : "";
 
         const card = document.createElement("div");
@@ -2094,7 +2174,7 @@
           <input type="checkbox" class="spot-check" ${checked ? "checked" : ""} />
           <div class="spot-body">
             <div class="spot-top"><span>${p.name}</span>${orderTag}</div>
-            <div class="dist-row">${roadBadge}<span class="straight-dist">直線 ${straightKm.toFixed(1)} km ${dir}</span></div>
+            ${distRowHtml}
             <div class="spot-meta">
               <span>📍 ${p.county || "台灣"}</span>
               <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:7px;height:7px;border-radius:50%;background:${catColor};display:inline-block;"></span>${p.category}</span>
@@ -2113,6 +2193,9 @@
             if (state.orderedStopNames.length >= 6) { showToast("⚠️ 單趟行程最多勾選 6 個景點！", true, 2800); return; }
             state.orderedStopNames.push(p.name);
             justAdded = feature;
+            if (!state.origin) {
+              showToast(`📍 已勾選「${p.name}」，請先在上方設定出發起點（或點快速起點）即可規劃路線！`, false, 3600);
+            }
           }
           // 每次勾選或取消景點後，立即依起點與景點空間位置自動順路排序，紅針編號同步更新
           autoOptimizeSelectedOrder();
@@ -2130,7 +2213,11 @@
     function updateBuildButton() {
       const btn = document.getElementById("btnBuildRoute");
       const count = state.orderedStopNames.length;
-      btn.textContent = `🏍 規劃機車路線（已選 ${count} 站）`;
+      if (!state.origin && count > 0) {
+        btn.textContent = `📍 請先設定起點（已選 ${count} 站）`;
+      } else {
+        btn.textContent = `🏍 規劃機車路線（已選 ${count} 站）`;
+      }
       btn.disabled = !state.origin || count === 0;
       document.getElementById("badgeSelectedCount").textContent = `${count} 站`;
     }
@@ -2509,6 +2596,7 @@
         renderPlanSummaryCard();
         renderNearbySpots();
         openRightDock();
+        setSetupCollapsed(true);
         switchDockTab("trip");
         showCustomElevationDrawer();
 
@@ -2925,6 +3013,7 @@
       document.getElementById("profileDrawer").classList.add("hidden");
       document.getElementById("btnToggleProfile").classList.remove("active-toggle");
       syncLegendPosition();
+      setSetupCollapsed(false);
       switchDockTab("explore");
       renderNearbySpots();
       updateBuildButton();
@@ -3102,6 +3191,12 @@
           state.spots.filter((f) => f.properties.county === state.targetCounty).forEach((f) => pts.push([f.geometry.coordinates[1], f.geometry.coordinates[0]]));
           if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), getFitPadding());
         }
+      } else {
+        renderNearbySpots();
+        if (isTargeted) {
+          const pts = state.spots.filter((f) => f.properties.county === state.targetCounty).map((f) => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+          if (pts.length > 0) map.fitBounds(L.latLngBounds(pts), getFitPadding());
+        }
       }
     });
 
@@ -3141,13 +3236,16 @@
     });
     ["inputKmPerL", "inputFuelPrice"].forEach((id) => document.getElementById(id).addEventListener("input", () => { if (state.plannedTrip) renderPlanSummaryCard(); }));
 
-    document.getElementById("btnToggleDock").addEventListener("click", () => {
+    const toggleDockPanel = () => {
       const dock = document.getElementById("rightDock");
       const collapsed = dock.classList.toggle("collapsed");
       document.getElementById("btnToggleDock").classList.toggle("active-toggle", !collapsed);
       document.getElementById("profileDrawer").classList.toggle("wide", collapsed);
       setTimeout(() => { if (state.currentProfile) drawElevationChart(); }, 280);
-    });
+    };
+    document.getElementById("btnToggleDock").addEventListener("click", toggleDockPanel);
+    document.getElementById("btnCollapseDockInner").addEventListener("click", toggleDockPanel);
+    document.getElementById("btnExpandSetup").addEventListener("click", () => setSetupCollapsed(false));
     document.getElementById("btnFitTaiwan").addEventListener("click", () => map.flyTo([23.75, 121.35], 8, { duration: 0.7 }));
 
     const toggleProfilePanel = () => {
@@ -3159,19 +3257,6 @@
     };
     document.getElementById("btnCloseProfile").addEventListener("click", toggleProfilePanel);
     document.getElementById("btnToggleProfile").addEventListener("click", toggleProfilePanel);
-
-    // 動態量測頂部懸浮指揮條高度，確保任何螢幕寬度下右側面板與地圖控制鍵都不重疊
-    const topRibbonEl = document.querySelector(".top-ribbon");
-    function syncRibbonOffset() {
-      if (!topRibbonEl) return;
-      const bottomPx = Math.ceil(topRibbonEl.getBoundingClientRect().bottom + 10);
-      document.documentElement.style.setProperty("--ribbon-bottom", `${bottomPx}px`);
-    }
-    syncRibbonOffset();
-    if (typeof ResizeObserver === "function" && topRibbonEl) {
-      new ResizeObserver(syncRibbonOffset).observe(topRibbonEl);
-    }
-    window.addEventListener("resize", syncRibbonOffset);
 
     loadInitialData();
   </script>
