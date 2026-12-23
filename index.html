@@ -1169,7 +1169,7 @@
         <div class="brand-emblem">騎</div>
         <div class="brand-text">
           <span class="brand-name">島嶼機旅 GIS</span>
-          <span class="brand-tag">● 純機車・避國道・340景點</span>
+          <span class="brand-tag">● 純機車・避國道・301處可騎達景點</span>
         </div>
       </div>
       <button id="btnCollapseDockInner" class="btn" style="padding:4.5px 9px; font-size:11.5px;" title="收合右側面板">收合 ▸</button>
@@ -1229,7 +1229,7 @@
       <div class="segmented-tabs">
         <button id="tabBtnExplore" class="seg-tab active" data-tab="explore">
           <span>📍 探索景點</span>
-          <span id="badgeExploreCount" class="tab-badge">340</span>
+          <span id="badgeExploreCount" class="tab-badge">301</span>
         </button>
         <button id="tabBtnTrip" class="seg-tab" data-tab="trip">
           <span>🧭 規劃行程</span>
@@ -1254,7 +1254,7 @@
           id="spotFilterInput"
           class="filter-search-input"
           type="text"
-          placeholder="🔍 關鍵字篩選 340 處景點（例：瀑布、燈塔、武嶺、夕陽）"
+          placeholder="🔍 關鍵字篩選 301 處景點（例：瀑布、燈塔、武嶺、夕陽）"
           autocomplete="off"
         />
       </div>
@@ -1269,7 +1269,7 @@
           <div class="empty-guide">
             <h4>🏍 開始你的機車賞景小旅行</h4>
             上方輸入台灣任一地名、點選「<b>快速起點</b>」或按 <b>🗺 點地圖</b> 設起點。<br>
-            還可直接指定想去的縣市（如 <b>台北 → 宜蘭縣</b>），系統將從 <b>340 處台灣賞景點</b> 計算實際機車騎乘距離並推薦不重複行程！
+            還可直接指定想去的縣市（如 <b>台北 → 宜蘭縣</b>），系統將從 <b>301 處台灣賞景點</b> 計算實際機車騎乘距離並推薦不重複行程！
           </div>
         </div>
       </div>
@@ -1351,7 +1351,7 @@
       <span id="legendArrow" style="font-size:10px; color:var(--ink-muted);">▾ 收合</span>
     </div>
     <div class="legend-body">
-      <div class="legend-subhead">景點分類圓點（340 處）</div>
+      <div class="legend-subhead">景點分類圓點（301 處）</div>
       <div class="legend-cats-grid">
         <div class="legend-row"><span class="legend-dot" style="background:#10b981;"></span>山景展望</div>
         <div class="legend-row"><span class="legend-dot" style="background:#0ea5e9;"></span>海景</div>
@@ -1535,7 +1535,7 @@
       },
       {
         "🏍 機車規劃路線與標記": plannerLayerGroup,
-        "📸 全台精選賞景點（340 處）": spotsLayerGroup,
+        "📸 全台精選賞景點（301 處）": spotsLayerGroup,
         "⛽ 全台加油站叢集（2,152 座）": gasLayerGroup,
         "🏞 國家公園範圍（6 座）": parksLayerGroup,
       },
@@ -2104,12 +2104,12 @@
       // 尚未定位且未輸入任何篩選條件時，顯示新手引導卡
       if (!state.origin && !kw && !state.targetCounty && state.plannerCat === "全部") {
         document.getElementById("badgeExploreCount").textContent = String(state.spots.length);
-        statusEl.textContent = "請先設定出發起點，或直接搜尋全台 340 處景點";
+        statusEl.textContent = "請先設定出發起點，或直接搜尋全台 301 處景點";
         listEl.innerHTML = `
           <div class="empty-guide">
             <h4>🏍 開始你的機車賞景小旅行</h4>
             上方輸入台灣任一地名、點選「<b>快速起點</b>」或按 <b>🗺 點地圖</b> 設起點。<br>
-            也可先在上方選擇「<b>你想去哪個縣市</b>」或直接搜尋關鍵字瀏覽全台 <b>340 處景點</b>！
+            也可先在上方選擇「<b>你想去哪個縣市</b>」或直接搜尋關鍵字瀏覽全台 <b>301 處景點</b>！
           </div>`;
         return;
       }
@@ -2397,6 +2397,13 @@
       await buildPlannedRoute(false);
     }
 
+    // 取得景點對應的公開道路機車導航點（避開純步行區、深山步道與禁行機車路段）
+    function getSpotNavLonLat(feat) {
+      const p = feat.properties || {};
+      const [lon, lat] = feat.geometry.coordinates;
+      return [p.nav_lon != null ? p.nav_lon : lon, p.nav_lat != null ? p.nav_lat : lat];
+    }
+
     // -------------------------------------------------------------------------
     // 6. Valhalla 純機車避國道路線規劃、高程剖面與逐站抵達時刻天氣
     // -------------------------------------------------------------------------
@@ -2409,7 +2416,7 @@
     }
 
     async function fetchMotorcycleRouteGeometry(waypointsLonLat) {
-      const cacheKey = "vroute40_" + waypointsLonLat.map((c) => `${c[0].toFixed(4)},${c[1].toFixed(4)}`).join(";");
+      const cacheKey = "vroute44_" + waypointsLonLat.map((c) => `${c[0].toFixed(4)},${c[1].toFixed(4)}`).join(";");
       const cached = cacheGet(cacheKey);
       if (cached) return cached;
 
@@ -2420,7 +2427,7 @@
           body: JSON.stringify({
             locations: waypointsLonLat.map((c) => ({ lon: c[0], lat: c[1] })),
             costing: "motorcycle",
-            costing_options: { motorcycle: { use_highways: 0.0, use_tolls: 0.0, use_trails: 0.0 } },
+            costing_options: { motorcycle: { use_highways: 0.0, use_tolls: 0.0, use_trails: 0.0, use_tracks: 0.0 } },
             directions_options: { units: "km" },
           }),
         });
@@ -2431,14 +2438,26 @@
 
         let allCoords = [];
         const legCumMins = [0];
+        const legEnds = [];
         let accMin = 0;
+        let snappedOrigin = null;
         legs.forEach((leg, idx) => {
           const decoded = decodePolyline6(leg.shape);
+          if (idx === 0 && decoded.length > 0) snappedOrigin = decoded[0];
+          if (decoded.length > 0) legEnds.push(decoded[decoded.length - 1]);
           allCoords = idx > 0 && decoded.length > 1 ? allCoords.concat(decoded.slice(1)) : allCoords.concat(decoded);
           accMin += Math.max(1, Math.round(((leg.summary?.time || 0) / 60) * MOTO_TIME_CALIBRATION));
           legCumMins.push(accMin);
         });
-        const out = { coords: allCoords, totalKm: Number(data.trip.summary.length.toFixed(1)), rideMinutes: Math.max(5, accMin), legCumMins, engine: "Valhalla 機車避國道路網" };
+        const out = {
+          coords: allCoords,
+          totalKm: Number(data.trip.summary.length.toFixed(1)),
+          rideMinutes: Math.max(5, accMin),
+          legCumMins,
+          snappedOrigin,
+          legEnds,
+          engine: "Valhalla 機車避國道路網",
+        };
         cacheSet(cacheKey, out);
         return out;
       } catch (valErr) {
@@ -2454,7 +2473,16 @@
       const legCumMins = [0];
       let accMin = 0;
       (r.legs || []).forEach((leg) => { accMin += Math.max(1, Math.round(((leg.duration || 0) / 60) * 1.1)); legCumMins.push(accMin); });
-      const out = { coords: r.geometry.coordinates, totalKm: Number((r.distance / 1000).toFixed(1)), rideMinutes: Math.max(5, accMin || Math.round((r.duration / 60) * 1.1)), legCumMins, engine: "OSRM 備援路網（請留意避開國道）" };
+      const coords = r.geometry.coordinates;
+      const out = {
+        coords,
+        totalKm: Number((r.distance / 1000).toFixed(1)),
+        rideMinutes: Math.max(5, accMin || Math.round((r.duration / 60) * 1.1)),
+        legCumMins,
+        snappedOrigin: coords.length ? coords[0] : null,
+        legEnds: [],
+        engine: "OSRM 備援路網（請留意避開國道）",
+      };
       cacheSet(cacheKey, out);
       return out;
     }
@@ -2476,7 +2504,7 @@
           state.orderedStopNames = orderedStops.map((f) => f.properties.name);
         }
         const waypoints = [[state.origin.lon, state.origin.lat]];
-        orderedStops.forEach((f) => waypoints.push(f.geometry.coordinates));
+        orderedStops.forEach((f) => waypoints.push(getSpotNavLonLat(f)));
         if (isRoundTrip) waypoints.push([state.origin.lon, state.origin.lat]);
 
         const routeRes = await fetchMotorcycleRouteGeometry(waypoints);
@@ -2576,6 +2604,8 @@
 
         state.plannedTrip = {
           origin: state.origin,
+          snappedOrigin: routeRes.snappedOrigin,
+          legEnds: routeRes.legEnds || [],
           orderedStops,
           isRoundTrip,
           routeCoords,
@@ -2736,15 +2766,23 @@
       const liters = trip.totalKm / kmPerL;
       const costNtd = Math.round(liters * fuelPrice);
 
-      const originParam = `${trip.origin.lat.toFixed(5)},${trip.origin.lon.toFixed(5)}`;
+      // Google Maps 機車導航改用「已貼齊公開公路」的起點與各站機車接入點，避開校園／步道／禁行路段
+      const origLonLat = trip.snappedOrigin || [trip.origin.lon, trip.origin.lat];
+      const originParam = `${origLonLat[1].toFixed(5)},${origLonLat[0].toFixed(5)}`;
+      const stopNavParam = (f, idx) => {
+        const p = f.properties || {};
+        if (p.nav_lat != null && p.nav_lon != null) return `${p.nav_lat.toFixed(5)},${p.nav_lon.toFixed(5)}`;
+        if (trip.legEnds && trip.legEnds[idx]) return `${trip.legEnds[idx][1].toFixed(5)},${trip.legEnds[idx][0].toFixed(5)}`;
+        return `${f.geometry.coordinates[1].toFixed(5)},${f.geometry.coordinates[0].toFixed(5)}`;
+      };
       let destParam = "", wpParams = [];
       if (trip.isRoundTrip) {
         destParam = originParam;
-        wpParams = trip.orderedStops.map((f) => `${f.geometry.coordinates[1].toFixed(5)},${f.geometry.coordinates[0].toFixed(5)}`);
+        wpParams = trip.orderedStops.map((f, i) => stopNavParam(f, i));
       } else {
-        const last = trip.orderedStops[trip.orderedStops.length - 1];
-        destParam = `${last.geometry.coordinates[1].toFixed(5)},${last.geometry.coordinates[0].toFixed(5)}`;
-        wpParams = trip.orderedStops.slice(0, -1).map((f) => `${f.geometry.coordinates[1].toFixed(5)},${f.geometry.coordinates[0].toFixed(5)}`);
+        const lastIdx = trip.orderedStops.length - 1;
+        destParam = stopNavParam(trip.orderedStops[lastIdx], lastIdx);
+        wpParams = trip.orderedStops.slice(0, -1).map((f, i) => stopNavParam(f, i));
       }
       const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originParam}&destination=${destParam}${wpParams.length ? `&waypoints=${encodeURIComponent(wpParams.join("|"))}` : ""}&travelmode=two-wheeler`;
 
