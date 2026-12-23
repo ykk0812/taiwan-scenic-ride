@@ -82,9 +82,10 @@
     }
     #map.picking-origin { cursor: crosshair !important; }
 
-    /* 微調 Leaflet 左上角控制元件位置，避開頂部懸浮指揮條 */
-    .leaflet-top.leaflet-left { top: 82px !important; left: 10px !important; }
-    .leaflet-top.leaflet-right { top: 82px !important; right: 10px !important; }
+    /* 微調 Leaflet 左上角控制元件位置，自動跟隨頂部懸浮指揮條高度 */
+    :root { --ribbon-bottom: 82px; }
+    .leaflet-top.leaflet-left { top: var(--ribbon-bottom) !important; left: 10px !important; }
+    .leaflet-top.leaflet-right { top: var(--ribbon-bottom) !important; right: 10px !important; }
 
     .leaflet-control-zoom {
       border: 1px solid var(--border) !important;
@@ -194,10 +195,11 @@
       background: var(--surface-soft);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 3px 4px 3px 10px;
-      flex: 1.25;
-      min-width: 210px;
+      padding: 3px 5px 3px 10px;
+      flex: 1 1 240px;
+      min-width: 220px;
       max-width: 340px;
+      overflow: hidden;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .origin-field:focus-within {
@@ -317,7 +319,7 @@
        ========================================================================= */
     .right-dock {
       position: fixed;
-      top: 82px;
+      top: var(--ribbon-bottom);
       right: 14px;
       bottom: 14px;
       width: 396px;
@@ -863,7 +865,7 @@
 
     .pick-banner {
       position: fixed;
-      top: 82px;
+      top: var(--ribbon-bottom);
       left: 50%;
       transform: translateX(-50%);
       z-index: 1050;
@@ -975,7 +977,7 @@
     /* 系統通知膠囊 */
     .toast-banner {
       position: fixed;
-      top: 82px;
+      top: var(--ribbon-bottom);
       left: 50%;
       transform: translateX(-50%);
       z-index: 2200;
@@ -991,21 +993,28 @@
     }
     .toast-banner.error { background: #b91c1c; }
 
-    /* 響應式調整（平板與窄螢幕） */
+    /* 響應式調整（平板、半螢幕與窄螢幕） */
     @media (max-width: 1140px) {
       .brand-tag { display: none; }
       .radius-pill-box input[type="range"] { width: 58px; }
-      .ribbon-select { max-width: 165px; }
+      .ribbon-select { max-width: 175px; }
     }
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       .top-ribbon { flex-wrap: wrap; padding: 8px 10px; gap: 7px; }
       .brand-chip { border-right: none; padding-right: 0; }
       .ribbon-actions { border-left: none; padding-left: 0; margin-left: auto; }
-      .ribbon-controls { order: 3; width: 100%; flex-wrap: wrap; }
-      .leaflet-top.leaflet-left { top: 142px !important; }
-      .right-dock { top: 142px; width: 344px; }
-      .elevation-float { right: 14px; height: 210px; }
+      .ribbon-controls { order: 3; width: 100%; flex-wrap: wrap; gap: 6px; }
+      .origin-field { flex: 1 1 250px; max-width: none; }
+      .ribbon-select { max-width: 185px; }
+      .right-dock { width: 344px; }
+      .elevation-float { right: 370px; height: 214px; padding: 8px 12px 7px; }
+      .elevation-float.wide { right: 14px; }
+      .elevation-float:not(.wide) .stat-hide-sm { display: none; }
+      .elevation-float:not(.wide) .elev-hint span:last-child { display: none; }
       .legend-float { display: none; }
+    }
+    @media (max-width: 680px) {
+      .elevation-float { right: 14px; z-index: 970; }
     }
   </style>
 </head>
@@ -1176,11 +1185,11 @@
         <span id="profileParkBadge" class="park-badge" style="display:none; padding:2px 8px; font-size:11px;"></span>
       </div>
       <div class="stats-strip">
-        <div class="stat-item"><span class="stat-label">實際騎乘</span><span id="statDist" class="stat-val">--</span></div>
-        <div class="stat-item"><span class="stat-label">預估騎時</span><span id="statTime" class="stat-val" style="color:var(--teal);">--</span></div>
+        <div class="stat-item stat-hide-sm"><span class="stat-label">實際騎乘</span><span id="statDist" class="stat-val">--</span></div>
+        <div class="stat-item stat-hide-sm"><span class="stat-label">預估騎時</span><span id="statTime" class="stat-val" style="color:var(--teal);">--</span></div>
         <div class="stat-item"><span class="stat-label">最高海拔</span><span id="statPeak" class="stat-val peak">--</span></div>
         <div class="stat-item"><span class="stat-label">累積爬升</span><span id="statUp" class="stat-val up">--</span></div>
-        <div class="stat-item"><span class="stat-label">累積下降</span><span id="statDown" class="stat-val down">--</span></div>
+        <div class="stat-item stat-hide-sm"><span class="stat-label">累積下降</span><span id="statDown" class="stat-val down">--</span></div>
         <button id="btnCloseProfile" class="btn" style="padding:4px 9px; font-size:11px;">收合 ✕</button>
       </div>
     </div>
@@ -2871,6 +2880,19 @@
     };
     document.getElementById("btnCloseProfile").addEventListener("click", toggleProfilePanel);
     document.getElementById("btnToggleProfile").addEventListener("click", toggleProfilePanel);
+
+    // 動態量測頂部懸浮指揮條高度，確保任何螢幕寬度下右側面板與地圖控制鍵都不重疊
+    const topRibbonEl = document.querySelector(".top-ribbon");
+    function syncRibbonOffset() {
+      if (!topRibbonEl) return;
+      const bottomPx = Math.ceil(topRibbonEl.getBoundingClientRect().bottom + 10);
+      document.documentElement.style.setProperty("--ribbon-bottom", `${bottomPx}px`);
+    }
+    syncRibbonOffset();
+    if (typeof ResizeObserver === "function" && topRibbonEl) {
+      new ResizeObserver(syncRibbonOffset).observe(topRibbonEl);
+    }
+    window.addEventListener("resize", syncRibbonOffset);
 
     loadInitialData();
   </script>
